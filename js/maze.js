@@ -157,6 +157,113 @@
     return renderMazeCanvas(maze, pixelSize || IMG_SIZE).toDataURL("image/png");
   }
 
+  function shuffleCopy(list) {
+    return shuffle(list.slice());
+  }
+
+  function buildSearchSteps(maze) {
+    const grid = maze.grid;
+    const size = grid.length;
+    const start = maze.start.slice();
+    const end = maze.end;
+    const visited = new Set([keyOf(start[0], start[1])]);
+    const stack = [start];
+    const steps = [
+      {
+        kind: "start",
+        r: start[0],
+        c: start[1],
+        path: [start.slice()],
+        visited: 1,
+        deadEnds: 0,
+      },
+    ];
+    let deadEnds = 0;
+    const dirs = [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ];
+
+    function openNeighbors(r, c) {
+      const next = [];
+      const order = shuffleCopy(dirs);
+      for (let i = 0; i < order.length; i += 1) {
+        const nr = r + order[i][0];
+        const nc = c + order[i][1];
+        if (
+          nr >= 0 &&
+          nr < size &&
+          nc >= 0 &&
+          nc < size &&
+          grid[nr][nc] === 0 &&
+          !visited.has(keyOf(nr, nc))
+        ) {
+          next.push([nr, nc]);
+        }
+      }
+      return next;
+    }
+
+    while (stack.length) {
+      const current = stack[stack.length - 1];
+      const r = current[0];
+      const c = current[1];
+      if (r === end[0] && c === end[1]) {
+        steps.push({
+          kind: "found",
+          r: r,
+          c: c,
+          path: stack.map((cell) => cell.slice()),
+          visited: visited.size,
+          deadEnds: deadEnds,
+        });
+        return steps;
+      }
+      const choices = openNeighbors(r, c);
+      if (choices.length) {
+        const next = choices[0];
+        visited.add(keyOf(next[0], next[1]));
+        stack.push(next);
+        steps.push({
+          kind: "move",
+          r: next[0],
+          c: next[1],
+          path: stack.map((cell) => cell.slice()),
+          visited: visited.size,
+          deadEnds: deadEnds,
+        });
+      } else {
+        const dead = stack.pop();
+        deadEnds += 1;
+        if (!stack.length) break;
+        const back = stack[stack.length - 1];
+        steps.push({
+          kind: "back",
+          r: back[0],
+          c: back[1],
+          deadR: dead[0],
+          deadC: dead[1],
+          path: stack.map((cell) => cell.slice()),
+          visited: visited.size,
+          deadEnds: deadEnds,
+        });
+      }
+    }
+
+    const last = stack.length ? stack[stack.length - 1] : start;
+    steps.push({
+      kind: "fail",
+      r: last[0],
+      c: last[1],
+      path: stack.map((cell) => cell.slice()),
+      visited: visited.size,
+      deadEnds: deadEnds,
+    });
+    return steps;
+  }
+
   function generateMazeSet() {
     const labels = [];
     for (let i = 0; i < TOTAL_SOLVABLE; i += 1) labels.push(true);
@@ -194,5 +301,6 @@
     generateMazeSet,
     mazeToDataUrl,
     isSolvable,
+    buildSearchSteps,
   };
 })(window);

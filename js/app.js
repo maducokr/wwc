@@ -68,6 +68,8 @@
     typeFilter: "all",
     awardedThisRun: false,
     marqueeSpeed: "normal",
+    searchSpeed: "normal",
+    searching: false,
     lang: "ko",
     country: "KR",
     dbMode: false,
@@ -106,12 +108,15 @@
     gameStatus: document.getElementById("gameStatus"),
     gameIntro: document.getElementById("gameIntro"),
     prizeResult: document.getElementById("prizeResult"),
+    gameStage: document.getElementById("gameStage"),
+    mazeTrail: document.getElementById("mazeTrail"),
+    searchStats: document.getElementById("searchStats"),
+    startSearchButton: document.getElementById("startSearchButton"),
+    searchSpeedRow: document.getElementById("searchSpeedRow"),
     coinRow: document.getElementById("coinRow"),
     payWalletPanel: document.getElementById("payWalletPanel"),
     homeWalletPanel: document.getElementById("homeWalletPanel"),
-    homeAdBanner: document.getElementById("homeAdBanner"),
     gameAdBanner: document.getElementById("gameAdBanner"),
-    logoStrip: document.getElementById("logoStrip"),
     typeFilter: document.getElementById("typeFilter"),
     homeRobotMarquee: document.getElementById("homeRobotMarquee"),
     robotsRobotMarquee: document.getElementById("robotsRobotMarquee"),
@@ -121,6 +126,10 @@
     homeRankBoard: document.getElementById("homeRankBoard"),
     rankBoard: document.getElementById("rankBoard"),
     rankHourNote: document.getElementById("rankHourNote"),
+    homeTopMembers: document.getElementById("homeTopMembers"),
+    homeTopRobots: document.getElementById("homeTopRobots"),
+    rankTopMembers: document.getElementById("rankTopMembers"),
+    rankTopRobots: document.getElementById("rankTopRobots"),
   };
 
   function localeNumber(value) {
@@ -753,6 +762,7 @@
   }
 
   function showScreen(name) {
+    if (name !== "game") stopSearch(false);
     document.querySelectorAll(".screen").forEach((screen) => {
       screen.classList.toggle("active", screen.id === "screen-" + name);
     });
@@ -833,27 +843,6 @@
   }
 
   function renderHomeAds() {
-    const robot = selectedRobot() || state.robots[0];
-    renderBanner(els.homeAdBanner, robot);
-    els.logoStrip.innerHTML = "";
-    state.companies.forEach((company) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "logo-chip";
-      button.innerHTML = '<img alt="' + t("logoAlt", { name: company.name }) + '" src="' + logoUrl(company) + '" />';
-      button.addEventListener("click", () => {
-        const match = state.robots.find((item) => item.companyId === company.id);
-        if (match) {
-          state.selectedRobotId = match.id;
-          saveState();
-        }
-        showScreen("robots");
-        renderRobots();
-        updateHeader();
-      });
-      els.logoStrip.appendChild(button);
-    });
-
     renderRobotMarquee(els.homeRobotMarquee, state.robots);
     renderHomeWallets();
     updateHeader();
@@ -1079,10 +1068,30 @@
     return ((index + 0.5) / gridSize) * 100;
   }
 
-  function placeRobot() {
+  const searchRuntime = {
+    timer: 0,
+    frame: 0,
+    runId: 0,
+    view: null,
+  };
+
+  function searchDelay() {
+    if (state.searchSpeed === "slow") return 70;
+    if (state.searchSpeed === "fast") return 14;
+    return 32;
+  }
+
+  function setGameStatus(text, tone) {
+    els.gameStatus.textContent = text;
+    els.gameStatus.classList.toggle("near-exit", tone === "near");
+    els.gameStatus.classList.toggle("search-fail", tone === "fail");
+    els.gameStatus.classList.toggle("search-ok", tone === "ok");
+  }
+
+  function placeRobotAt(row, col) {
     const maze = selectedMaze();
     const robot = selectedRobot();
-    if (!maze || !robot || !state.robotPos) {
+    if (!maze || !robot) {
       els.robotToken.hidden = true;
       return;
     }
@@ -1090,37 +1099,292 @@
     els.gameRobotImage.src = robotImageUrl(robot);
     els.gameRobotImage.alt = robot.name;
     els.robotToken.hidden = false;
-    els.robotToken.style.left = cellToPercent(state.robotPos[1], gridSize) + "%";
-    els.robotToken.style.top = cellToPercent(state.robotPos[0], gridSize) + "%";
+    els.robotToken.classList.toggle("searching", state.searching);
+    els.robotToken.style.left = cellToPercent(col, gridSize) + "%";
+    els.robotToken.style.top = cellToPercent(row, gridSize) + "%";
+  }
+
+  function placeRobot() {
+    if (!state.robotPos) {
+      els.robotToken.hidden = true;
+      return;
+    }
+    placeRobotAt(state.robotPos[0], state.robotPos[1]);
+  }
+
+  function cellKey(r, c) {
+    return r + "," + c;
+  }
+
+  function drawSearchTrail() {
+    const canvas = els.mazeTrail;
+    const stage = els.gameStage;
+    const maze = selectedMaze();
+    if (!canvas || !stage) return;
+    const size = stage.clientWidth || 320;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(size * dpr);
+    canvas.height = Math.round(size * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, size, size);
+    if (!maze || !searchRuntime.view) return;
+    const gridSize = maze.grid.length;
+    const cell = size / gridSize;
+    const view = searchRuntime.view;
+
+    function paint(map, color) {
+      Object.keys(map).forEach((key) => {
+        const parts = key.split(",");
+        const r = Number(parts[0]);
+        const c = Number(parts[1]);
+        ctx.fillStyle = color;
+        ctx.fillRect(c * cell + cell * 0.18, r * cell + cell * 0.18, cell * 0.64, cell * 0.64);
+      });
+    }
+
+    paint(view.visited, "rgba(52, 152, 219, 0.55)");
+    paint(view.dead, "rgba(231, 76, 60, 0.7)");
+    (view.path || []).forEach((pos) => {
+      ctx.fillStyle = "rgba(241, 196, 15, 0.85)";
+      ctx.fillRect(pos[1] * cell + cell * 0.22, pos[0] * cell + cell * 0.22, cell * 0.56, cell * 0.56);
+    });
+    if (view.successPath) {
+      view.successPath.forEach((pos) => {
+        ctx.fillStyle = "rgba(46, 204, 113, 0.9)";
+        ctx.fillRect(pos[1] * cell + cell * 0.16, pos[0] * cell + cell * 0.16, cell * 0.68, cell * 0.68);
+      });
+    }
+  }
+
+  function updateSearchStats(stepCount, visited, deadEnds) {
+    els.searchStats.textContent = t("searchStats", {
+      steps: stepCount,
+      visited: visited,
+      dead: deadEnds,
+    });
+  }
+
+  function renderSearchSpeed() {
+    if (!els.searchSpeedRow) return;
+    const speeds = [
+      { id: "slow", label: t("speedSlow") },
+      { id: "normal", label: t("speedNormal") },
+      { id: "fast", label: t("speedFast") },
+    ];
+    els.searchSpeedRow.innerHTML = "";
+    speeds.forEach((speed) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = state.searchSpeed === speed.id ? "active" : "";
+      button.textContent = speed.label;
+      button.addEventListener("click", () => {
+        state.searchSpeed = speed.id;
+        renderSearchSpeed();
+      });
+      els.searchSpeedRow.appendChild(button);
+    });
+  }
+
+  function setSearchButton(mode) {
+    if (!els.startSearchButton) return;
+    if (mode === "running") {
+      els.startSearchButton.disabled = true;
+      els.startSearchButton.textContent = t("searchingButton");
+      return;
+    }
+    els.startSearchButton.disabled = false;
+    els.startSearchButton.textContent = mode === "again" ? t("searchAgain") : t("startSearch");
+  }
+
+  function stopSearch(keepTrail) {
+    searchRuntime.runId += 1;
+    if (searchRuntime.timer) {
+      window.clearTimeout(searchRuntime.timer);
+      searchRuntime.timer = 0;
+    }
+    if (searchRuntime.frame) {
+      window.cancelAnimationFrame(searchRuntime.frame);
+      searchRuntime.frame = 0;
+    }
+    state.searching = false;
+    els.robotToken.classList.remove("searching");
+    if (!keepTrail) {
+      searchRuntime.view = null;
+      drawSearchTrail();
+    }
+    setSearchButton(keepTrail ? "again" : "start");
+  }
+
+  function nearExit(maze, pos) {
+    return Math.abs(pos[0] - maze.end[0]) + Math.abs(pos[1] - maze.end[1]) <= 6;
+  }
+
+  function animateRobotMove(from, to, duration, runId, done) {
+    const started = performance.now();
+    let finished = false;
+    function finishMove() {
+      if (finished || runId !== searchRuntime.runId) return;
+      finished = true;
+      if (searchRuntime.frame) {
+        window.cancelAnimationFrame(searchRuntime.frame);
+        searchRuntime.frame = 0;
+      }
+      if (searchRuntime.timer) {
+        window.clearTimeout(searchRuntime.timer);
+        searchRuntime.timer = 0;
+      }
+      placeRobotAt(to[0], to[1]);
+      done();
+    }
+    function frame(now) {
+      if (finished || runId !== searchRuntime.runId) return;
+      const t = Math.min(1, (now - started) / duration);
+      const row = from[0] + (to[0] - from[0]) * t;
+      const col = from[1] + (to[1] - from[1]) * t;
+      placeRobotAt(row, col);
+      if (t < 1) {
+        searchRuntime.frame = window.requestAnimationFrame(frame);
+      } else {
+        finishMove();
+      }
+    }
+    searchRuntime.frame = window.requestAnimationFrame(frame);
+    searchRuntime.timer = window.setTimeout(finishMove, duration);
+  }
+
+  function finishSearch(maze, step) {
+    state.searching = false;
+    els.robotToken.classList.remove("searching");
+    state.robotPos = [step.r, step.c];
+    placeRobot();
+    if (step.kind === "found") {
+      searchRuntime.view.successPath = step.path.slice();
+      drawSearchTrail();
+      setGameStatus(t("searchFound", { name: withSubject(selectedRobot().name) }), "ok");
+      setSearchButton("again");
+      awardPrize(maze);
+      return;
+    }
+    searchRuntime.view.failed = true;
+    drawSearchTrail();
+    setGameStatus(t("searchFail", { name: withSubject(selectedRobot().name) }), "fail");
+    setSearchButton("again");
+    els.prizeResult.hidden = false;
+    els.prizeResult.textContent = t("searchFailPrize");
+  }
+
+  function playSearchStep(maze, steps, index, runId) {
+    if (runId !== searchRuntime.runId) return;
+    if (index >= steps.length) return;
+    const step = steps[index];
+    const view = searchRuntime.view;
+    const from = state.robotPos ? state.robotPos.slice() : [step.r, step.c];
+    view.path = step.path.slice();
+    view.visited[cellKey(step.r, step.c)] = true;
+    if (step.kind === "back") {
+      view.dead[cellKey(step.deadR, step.deadC)] = true;
+    }
+    drawSearchTrail();
+    updateSearchStats(index + 1, step.visited, step.deadEnds);
+
+    const robot = selectedRobot();
+    if (step.kind === "found" || step.kind === "fail") {
+      finishSearch(maze, step);
+      return;
+    }
+    if (step.kind === "back") {
+      setGameStatus(t("searchDeadEnd", { name: robot.name }), "");
+    } else if (nearExit(maze, [step.r, step.c])) {
+      setGameStatus(t("searchNearExit", { name: withSubject(robot.name) }), "near");
+    } else {
+      setGameStatus(t("searching", { name: withSubject(robot.name) }), "");
+    }
+
+    const to = [step.r, step.c];
+    const moved = from[0] !== to[0] || from[1] !== to[1];
+    const afterMove = function () {
+      state.robotPos = to;
+      searchRuntime.timer = window.setTimeout(function () {
+        playSearchStep(maze, steps, index + 1, runId);
+      }, step.kind === "back" ? Math.round(searchDelay() * 0.7) : 0);
+    };
+    if (!moved) {
+      afterMove();
+      return;
+    }
+    animateRobotMove(from, to, searchDelay(), runId, afterMove);
+  }
+
+  function startSearch() {
+    const maze = selectedMaze();
+    const robot = selectedRobot();
+    if (!maze || !robot) {
+      setGameStatus(t("pickMazeAndRobot"), "");
+      return;
+    }
+    stopSearch(false);
+    const runId = searchRuntime.runId;
+    state.searching = true;
+    state.robotPos = maze.start.slice();
+    els.prizeResult.hidden = true;
+    searchRuntime.view = {
+      visited: {},
+      dead: {},
+      path: [maze.start.slice()],
+      successPath: null,
+      failed: false,
+    };
+    searchRuntime.view.visited[cellKey(maze.start[0], maze.start[1])] = true;
+    placeRobot();
+    drawSearchTrail();
+    setSearchButton("running");
+    setGameStatus(t("searching", { name: withSubject(robot.name) }), "");
+    const steps = window.MazeEngine.buildSearchSteps(maze);
+    updateSearchStats(1, 1, 0);
+    searchRuntime.timer = window.setTimeout(function () {
+      playSearchStep(maze, steps, 1, runId);
+    }, searchDelay());
   }
 
   function prepareGame() {
+    stopSearch(false);
     const maze = selectedMaze();
     const robot = selectedRobot();
     state.awardedThisRun = false;
     els.prizeResult.hidden = true;
     renderBanner(els.gameAdBanner, robot);
+    renderSearchSpeed();
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
       els.gameIntro.textContent = t("pickMazeHome");
-      els.gameStatus.textContent = t("mazeNotSelected");
+      setGameStatus(t("mazeNotSelected"), "");
+      els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
+      setSearchButton("start");
+      els.startSearchButton.disabled = true;
       return;
     }
     els.gameMazeImage.src = maze.imageUrl;
     els.gameIntro.textContent =
       t("mazeItemAlt", { id: maze.id }) +
       " · " +
-      (maze.solvable ? t("prizeAvailable") : t("cannotEscape")) +
+      t("searchOpenNote") +
       (robot ? " · " + companyOf(robot).name + " " + robot.name : "");
     if (!robot) {
-      els.gameStatus.textContent = t("pickRobotOnSelect");
+      setGameStatus(t("pickRobotOnSelect"), "");
+      els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
+      setSearchButton("start");
+      els.startSearchButton.disabled = true;
       return;
     }
     state.robotPos = maze.start.slice();
     placeRobot();
-    els.gameStatus.textContent = t("startFromEntrance", { name: withSubject(robot.name) });
+    drawSearchTrail();
+    els.searchStats.textContent = t("searchIdle");
+    setGameStatus(t("startFromEntrance", { name: withSubject(robot.name) }), "");
+    setSearchButton("start");
   }
 
   function escapeHtml(value) {
@@ -1259,7 +1523,91 @@
     );
   }
 
+  function topMembers() {
+    const rows = {};
+    state.successRecords.forEach((record) => {
+      const key = record.memberId || "guest";
+      if (!rows[key]) {
+        rows[key] = { memberId: key, prize: 0, wins: 0, robots: [], firstAt: record.at };
+      }
+      const row = rows[key];
+      row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
+      row.wins += 1;
+      if (record.robotModel && row.robots.indexOf(record.robotModel) === -1) row.robots.push(record.robotModel);
+      if (record.at < row.firstAt) row.firstAt = record.at;
+    });
+    return Object.keys(rows)
+      .map((key) => rows[key])
+      .sort((a, b) => {
+        if (b.prize !== a.prize) return b.prize - a.prize;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.firstAt < b.firstAt ? -1 : 1;
+      })
+      .slice(0, 10)
+      .map((row, index) => Object.assign({ rank: index + 1 }, row));
+  }
+
+  function topRobots() {
+    const rows = {};
+    state.successRecords.forEach((record) => {
+      const key = record.robotModel || "";
+      if (!key) return;
+      if (!rows[key]) {
+        rows[key] = { robotModel: key, prize: 0, wins: 0, members: [], firstAt: record.at };
+      }
+      const row = rows[key];
+      row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
+      row.wins += 1;
+      if (record.memberId && row.members.indexOf(record.memberId) === -1) row.members.push(record.memberId);
+      if (record.at < row.firstAt) row.firstAt = record.at;
+    });
+    return Object.keys(rows)
+      .map((key) => rows[key])
+      .sort((a, b) => {
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        if (b.prize !== a.prize) return b.prize - a.prize;
+        return a.firstAt < b.firstAt ? -1 : 1;
+      })
+      .slice(0, 10)
+      .map((row, index) => Object.assign({ rank: index + 1 }, row));
+  }
+
+  function topMemberHtml(row) {
+    return rankingRowHtml(row);
+  }
+
+  function topRobotHtml(row) {
+    return (
+      '<div class="rank-row"><b class="rank-place">' +
+      row.rank +
+      "</b><div><strong>" +
+      escapeHtml(row.robotModel) +
+      "</strong><span>" +
+      t("rankPrize", { amount: wwcAmount(row.prize), wins: row.wins }) +
+      "<br />" +
+      t("topRobotMembers", { count: row.members.length }) +
+      "</span></div></div>"
+    );
+  }
+
+  function topBoardHtml(rows, renderer) {
+    const body = rows.length ? rows.map(renderer).join("") : '<p class="muted">' + t("topEmpty") + "</p>";
+    return '<section class="rank-hour current">' + body + "</section>";
+  }
+
+  function renderTopBoards() {
+    const members = topMembers();
+    const robots = topRobots();
+    const memberHtml = topBoardHtml(members, topMemberHtml);
+    const robotHtml = topBoardHtml(robots, topRobotHtml);
+    if (els.homeTopMembers) els.homeTopMembers.innerHTML = memberHtml;
+    if (els.rankTopMembers) els.rankTopMembers.innerHTML = memberHtml;
+    if (els.homeTopRobots) els.homeTopRobots.innerHTML = robotHtml;
+    if (els.rankTopRobots) els.rankTopRobots.innerHTML = robotHtml;
+  }
+
   function renderRankings() {
+    renderTopBoards();
     const groups = hourlyRankings();
     if (!groups.some((group) => group.current)) {
       groups.unshift({ hour: currentHourKey(), current: true, rows: [] });
@@ -1371,32 +1719,8 @@
       t("platformPayWallet", { address: PLATFORM_WALLETS.wwcPay });
   }
 
-  function moveRobot(direction) {
-    const maze = selectedMaze();
-    const robot = selectedRobot();
-    if (!maze || !robot || !state.robotPos) {
-      els.gameStatus.textContent = t("pickMazeAndRobot");
-      return;
-    }
-    const delta = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[direction];
-    const nr = state.robotPos[0] + delta[0];
-    const nc = state.robotPos[1] + delta[1];
-    const size = maze.grid.length;
-    if (nr < 0 || nc < 0 || nr >= size || nc >= size || maze.grid[nr][nc] === 1) {
-      els.gameStatus.textContent = t("blockedByWall");
-      return;
-    }
-    state.robotPos = [nr, nc];
-    placeRobot();
-    if (nr === maze.end[0] && nc === maze.end[1]) {
-      els.gameStatus.textContent = t("reachedExit");
-      awardPrize(maze);
-    } else {
-      els.gameStatus.textContent = t("moving", { name: robot.name });
-    }
-  }
-
   function generateMazes() {
+    stopSearch(false);
     els.mazeGrid.innerHTML = '<p class="muted">' + t("generatingMazes") + "</p>";
     window.setTimeout(() => {
       state.mazes = window.MazeEngine.generateMazeSet();
@@ -1418,9 +1742,7 @@
     document.getElementById("homeButton").addEventListener("click", () => showScreen("home"));
     document.getElementById("regenButton").addEventListener("click", generateMazes);
     document.getElementById("goRobotButton").addEventListener("click", () => showScreen("robots"));
-    document.querySelectorAll("[data-move]").forEach((button) => {
-      button.addEventListener("click", () => moveRobot(button.dataset.move));
-    });
+    document.getElementById("startSearchButton").addEventListener("click", startSearch);
 
     document.getElementById("signupRole").addEventListener("change", updateSignupIdentityField);
     document.getElementById("signupCountryCode").addEventListener("change", (event) => {
@@ -1617,6 +1939,7 @@
     window.addEventListener("resize", () => {
       if (document.getElementById("screen-game").classList.contains("active")) {
         placeRobot();
+        drawSearchTrail();
       }
     });
   }
