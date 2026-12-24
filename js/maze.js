@@ -1,8 +1,8 @@
 (function (global) {
   const MAZE_CELLS = 16;
   const IMG_SIZE = 512;
-  const TOTAL_SOLVABLE = 30;
-  const TOTAL_UNSOLVABLE = 70;
+  const TOTAL_SOLVABLE = 15;
+  const TOTAL_UNSOLVABLE = 35;
   const COLOR_WALL = [20, 20, 20];
   const COLOR_PATH = [255, 255, 255];
   const COLOR_START = [46, 204, 113];

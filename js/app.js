@@ -95,7 +95,6 @@
     menuButton: document.getElementById("menuButton"),
     sideMenu: document.getElementById("sideMenu"),
     menuBackdrop: document.getElementById("menuBackdrop"),
-    mazeGrid: document.getElementById("mazeGrid"),
     robotGrid: document.getElementById("robotGrid"),
     planGrid: document.getElementById("planGrid"),
     headerStatus: document.getElementById("headerStatus"),
@@ -402,7 +401,6 @@
     renderPlans();
     renderPayWallets();
     renderHomeAds();
-    if (state.mazes.length) renderMazes();
     renderRankings();
     updateHeader();
     if (document.getElementById("screen-game").classList.contains("active")) {
@@ -767,7 +765,10 @@
       screen.classList.toggle("active", screen.id === "screen-" + name);
     });
     setMenu(false);
-    if (name === "game") prepareGame();
+    if (name === "game") {
+      pickRandomMaze();
+      prepareGame();
+    }
     if (name === "home") renderHomeAds();
     if (name === "robots") renderRobots();
     if (name === "subscribe") renderPayWallets();
@@ -932,7 +933,7 @@
     renderRobots();
     renderHomeAds();
     updateHeader();
-    if (state.selectedMazeId) showScreen("game");
+    showScreen("game");
   }
 
   function createRobotCard(robot) {
@@ -1036,32 +1037,14 @@
     });
   }
 
-  function renderMazes() {
-    els.mazeGrid.innerHTML = "";
-    state.mazes.forEach((maze) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "maze-card" + (maze.id === state.selectedMazeId ? " selected" : "");
-      button.innerHTML =
-        '<img class="maze-image" alt="' +
-        t("mazeItemAlt", { id: maze.id }) +
-        '" src="' +
-        maze.imageUrl +
-        '" />' +
-        '<div class="maze-meta"><span>#' +
-        String(maze.id).padStart(3, "0") +
-        '</span><span class="' +
-        (maze.solvable ? "tag-ok" : "tag-no") +
-        '">' +
-        (maze.solvable ? t("prizeChallenge") : t("cannotEscape")) +
-        "</span></div>";
-      button.addEventListener("click", () => {
-        state.selectedMazeId = maze.id;
-        renderMazes();
-        showScreen("game");
-      });
-      els.mazeGrid.appendChild(button);
-    });
+  function pickRandomMaze() {
+    if (!state.mazes.length) {
+      state.selectedMazeId = null;
+      return null;
+    }
+    const maze = state.mazes[Math.floor(Math.random() * state.mazes.length)];
+    state.selectedMazeId = maze.id;
+    return maze;
   }
 
   function cellToPercent(index, gridSize) {
@@ -1357,7 +1340,7 @@
     renderSearchSpeed();
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
-      els.gameIntro.textContent = t("pickMazeHome");
+      els.gameIntro.textContent = t("generatingMazes");
       setGameStatus(t("mazeNotSelected"), "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
@@ -1721,13 +1704,15 @@
 
   function generateMazes() {
     stopSearch(false);
-    els.mazeGrid.innerHTML = '<p class="muted">' + t("generatingMazes") + "</p>";
     window.setTimeout(() => {
       state.mazes = window.MazeEngine.generateMazeSet();
       state.selectedMazeId = null;
       state.robotPos = null;
-      renderMazes();
       updateHeader();
+      if (document.getElementById("screen-game").classList.contains("active")) {
+        pickRandomMaze();
+        prepareGame();
+      }
     }, 20);
   }
 
@@ -1740,7 +1725,6 @@
       button.addEventListener("click", () => showScreen(button.dataset.screen));
     });
     document.getElementById("homeButton").addEventListener("click", () => showScreen("home"));
-    document.getElementById("regenButton").addEventListener("click", generateMazes);
     document.getElementById("goRobotButton").addEventListener("click", () => showScreen("robots"));
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
 

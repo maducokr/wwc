@@ -361,29 +361,45 @@ img.maze-image,
 
 .marquee-card {
   flex: 0 0 auto;
-  width: min(72vw, 240px);
+  width: min(36vw, 120px);
+  height: min(30.3vw, 118px);
   display: grid;
-  gap: 10px;
+  grid-template-rows: auto 1fr auto;
+  gap: 3px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 16px;
-  padding: 12px;
+  border-radius: 12px;
+  padding: 5px;
   color: inherit;
   text-align: left;
+  overflow: hidden;
 }
 
 .marquee-card .company-logo {
   width: 100%;
-  height: auto;
+  height: min(7.2vw, 24px);
+  object-fit: contain;
 }
 
 .marquee-card .robot-image {
-  width: min(54vw, 168px);
-  height: min(54vw, 168px);
+  width: min(14.4vw, 46px);
+  height: min(14.4vw, 46px);
   margin: 0 auto;
   object-fit: contain;
   background: #10161c;
-  border-radius: 12px;
+  border-radius: 8px;
+}
+
+.marquee-card strong {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.marquee-card .muted {
+  margin: 1px 0 0;
+  font-size: 9px;
+  line-height: 1.2;
 }
 
 .marquee-card.selected {
@@ -399,18 +415,28 @@ img.maze-image,
 }
 
 .home-marquee .marquee-card {
-  width: min(100%, 340px);
-  padding: 8px;
+  width: min(50%, 170px);
+  height: min(37.2vw, 145px);
+  padding: 5px;
 }
 
 .home-marquee .marquee-card .company-logo {
-  width: min(100%, 340px);
+  width: 100%;
+  height: min(8.2vw, 32px);
   margin: 0 auto;
 }
 
 .home-marquee .marquee-card .robot-image {
-  width: min(72vw, 220px);
-  height: min(72vw, 220px);
+  width: min(16.4vw, 64px);
+  height: min(16.4vw, 64px);
+}
+
+.home-marquee .marquee-card strong {
+  font-size: 12px;
+}
+
+.home-marquee .marquee-card .muted {
+  font-size: 10px;
 }
 
 .speed-row {
