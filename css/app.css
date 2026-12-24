@@ -410,6 +410,10 @@ img.maze-image,
   margin-top: 0;
 }
 
+.home-marquee-head h2 {
+  text-align: center;
+}
+
 .home-marquee {
   margin-top: 0;
 }
