@@ -321,7 +321,7 @@
 
   function renderPrizeRules() {
     const text = prizeRuleText();
-    ["subscribePrizeRule", "gamePrizeRule"].forEach((id) => {
+    ["subscribePrizeRule"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = text;
     });
@@ -1340,8 +1340,9 @@
     renderSearchSpeed();
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
-      els.gameIntro.textContent = t("generatingMazes");
-      setGameStatus(t("mazeNotSelected"), "");
+      els.gameIntro.textContent = "";
+      els.gameIntro.hidden = true;
+      setGameStatus(t("generatingMazes"), "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
       setSearchButton("start");
@@ -1349,11 +1350,13 @@
       return;
     }
     els.gameMazeImage.src = maze.imageUrl;
-    els.gameIntro.textContent =
-      t("mazeItemAlt", { id: maze.id }) +
-      " · " +
-      t("searchOpenNote") +
-      (robot ? " · " + companyOf(robot).name + " " + robot.name : "");
+    if (robot) {
+      els.gameIntro.hidden = false;
+      els.gameIntro.textContent = companyOf(robot).name + " " + robot.name;
+    } else {
+      els.gameIntro.hidden = true;
+      els.gameIntro.textContent = "";
+    }
     if (!robot) {
       setGameStatus(t("pickRobotOnSelect"), "");
       els.searchStats.textContent = t("searchIdle");

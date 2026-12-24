@@ -678,6 +678,11 @@ html[dir="rtl"] .help-list {
   gap: 12px;
 }
 
+.game-robot-name {
+  margin: 0;
+  text-align: center;
+}
+
 .game-stage {
   position: relative;
   width: min(100%, 92vw);
