@@ -1065,7 +1065,9 @@
   }
 
   function setGameStatus(text, tone) {
-    els.gameStatus.textContent = text;
+    const message = text || "";
+    els.gameStatus.textContent = message;
+    els.gameStatus.hidden = !message;
     els.gameStatus.classList.toggle("near-exit", tone === "near");
     els.gameStatus.classList.toggle("search-fail", tone === "fail");
     els.gameStatus.classList.toggle("search-ok", tone === "ok");
@@ -1369,7 +1371,7 @@
     placeRobot();
     drawSearchTrail();
     els.searchStats.textContent = t("searchIdle");
-    setGameStatus(t("startFromEntrance", { name: withSubject(robot.name) }), "");
+    setGameStatus("", "");
     setSearchButton("start");
   }
 
