@@ -216,6 +216,10 @@ img.maze-image,
   font-size: clamp(20px, 6vw, 26px);
 }
 
+.hero h1 {
+  text-align: center;
+}
+
 .section-head {
   margin: 18px 0 10px;
 }
@@ -235,6 +239,14 @@ img.maze-image,
   grid-template-columns: repeat(2, 1fr);
   gap: 8px;
   margin-top: 12px;
+}
+
+.stats-home {
+  grid-template-columns: 1fr 1fr;
+}
+
+.stats-home .stat-wide {
+  grid-column: 1 / -1;
 }
 
 .prize-rule {

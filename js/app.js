@@ -98,11 +98,8 @@
     planGrid: document.getElementById("planGrid"),
     headerStatus: document.getElementById("headerStatus"),
     statRobot: document.getElementById("statRobot"),
-    statMonthlySubs: document.getElementById("statMonthlySubs"),
     statDailyPrize: document.getElementById("statDailyPrize"),
     statWallet: document.getElementById("statWallet"),
-    wwcSupplyNote: document.getElementById("wwcSupplyNote"),
-    wwcPriceNote: document.getElementById("wwcPriceNote"),
     gameMazeImage: document.getElementById("gameMazeImage"),
     gameRobotImage: document.getElementById("gameRobotImage"),
     robotToken: document.getElementById("robotToken"),
@@ -316,7 +313,7 @@
 
   function renderPrizeRules() {
     const text = prizeRuleText();
-    ["homePrizeRule", "subscribePrizeRule", "gamePrizeRule"].forEach((id) => {
+    ["subscribePrizeRule", "gamePrizeRule"].forEach((id) => {
       const el = document.getElementById(id);
       if (el) el.textContent = text;
     });
@@ -329,10 +326,6 @@
   function wwcAmount(value) {
     const usd = roundMoney(Number(value) * wwcPriceUsd());
     return localeNumber(value) + " " + PRIZE_COIN + " ($" + localeNumber(usd) + ")";
-  }
-
-  function wwcSupplyText() {
-    return t("wwcSupply", { amount: localeNumber(WWC_TOTAL_SUPPLY) });
   }
 
   function wwcRemainingSupply() {
@@ -778,11 +771,8 @@
     const role = state.user && state.user.role === "company" ? t("company") : t("member");
     els.headerStatus.textContent = userName + " · " + role + (robot ? " · " + robot.name : "");
     els.statRobot.textContent = robot ? robot.name : t("none");
-    if (els.statMonthlySubs) els.statMonthlySubs.textContent = krwAmount(monthlySubscriptionTotal());
     if (els.statDailyPrize) els.statDailyPrize.textContent = wwcAmount(dailyPrizeBudget());
     els.statWallet.textContent = wwcAmount(state.wallet);
-    if (els.wwcSupplyNote) els.wwcSupplyNote.textContent = wwcSupplyText();
-    if (els.wwcPriceNote) els.wwcPriceNote.textContent = wwcPriceText();
     renderCoinRow();
     renderPrizeRules();
   }
