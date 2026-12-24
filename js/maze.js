@@ -1,0 +1,198 @@
+(function (global) {
+  const MAZE_CELLS = 16;
+  const IMG_SIZE = 512;
+  const TOTAL_SOLVABLE = 30;
+  const TOTAL_UNSOLVABLE = 70;
+  const COLOR_WALL = [20, 20, 20];
+  const COLOR_PATH = [255, 255, 255];
+  const COLOR_START = [46, 204, 113];
+  const COLOR_END = [231, 76, 60];
+
+  function shuffle(list) {
+    for (let i = list.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function generatePerfectMaze(cells) {
+    const size = cells * 2 + 1;
+    const grid = Array.from({ length: size }, () => Array(size).fill(1));
+
+    function carve(r, c) {
+      grid[r][c] = 0;
+      const dirs = shuffle([
+        [0, 2],
+        [0, -2],
+        [2, 0],
+        [-2, 0],
+      ]);
+      for (let i = 0; i < dirs.length; i += 1) {
+        const dr = dirs[i][0];
+        const dc = dirs[i][1];
+        const nr = r + dr;
+        const nc = c + dc;
+        if (nr >= 1 && nr < size - 1 && nc >= 1 && nc < size - 1 && grid[nr][nc] === 1) {
+          grid[r + dr / 2][c + dc / 2] = 0;
+          carve(nr, nc);
+        }
+      }
+    }
+
+    carve(1, 1);
+    return {
+      grid,
+      start: [1, 1],
+      end: [size - 2, size - 2],
+    };
+  }
+
+  function keyOf(r, c) {
+    return r + "," + c;
+  }
+
+  function isSolvable(grid, start, end) {
+    const size = grid.length;
+    const visited = new Set([keyOf(start[0], start[1])]);
+    const queue = [start];
+    let head = 0;
+    const dirs = [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ];
+
+    while (head < queue.length) {
+      const current = queue[head];
+      head += 1;
+      const r = current[0];
+      const c = current[1];
+      if (r === end[0] && c === end[1]) {
+        return true;
+      }
+      for (let i = 0; i < dirs.length; i += 1) {
+        const nr = r + dirs[i][0];
+        const nc = c + dirs[i][1];
+        const key = keyOf(nr, nc);
+        if (
+          nr >= 0 &&
+          nr < size &&
+          nc >= 0 &&
+          nc < size &&
+          grid[nr][nc] === 0 &&
+          !visited.has(key)
+        ) {
+          visited.add(key);
+          queue.push([nr, nc]);
+        }
+      }
+    }
+    return false;
+  }
+
+  function makeUnsolvable(grid, end) {
+    const size = grid.length;
+    const er = end[0];
+    const ec = end[1];
+    const dirs = [
+      [0, -1],
+      [-1, 0],
+      [0, 1],
+      [1, 0],
+    ];
+    for (let i = 0; i < dirs.length; i += 1) {
+      const nr = er + dirs[i][0];
+      const nc = ec + dirs[i][1];
+      if (nr >= 0 && nr < size && nc >= 0 && nc < size && grid[nr][nc] === 0) {
+        grid[nr][nc] = 1;
+      }
+    }
+    return grid;
+  }
+
+  function cloneGrid(grid) {
+    return grid.map((row) => row.slice());
+  }
+
+  function paintCell(data, gridSize, r, c, color) {
+    const index = (r * gridSize + c) * 4;
+    data[index] = color[0];
+    data[index + 1] = color[1];
+    data[index + 2] = color[2];
+    data[index + 3] = 255;
+  }
+
+  function renderMazeCanvas(maze, pixelSize) {
+    const grid = maze.grid;
+    const gridSize = grid.length;
+    const source = document.createElement("canvas");
+    source.width = gridSize;
+    source.height = gridSize;
+    const sourceCtx = source.getContext("2d");
+    const image = sourceCtx.createImageData(gridSize, gridSize);
+
+    for (let r = 0; r < gridSize; r += 1) {
+      for (let c = 0; c < gridSize; c += 1) {
+        paintCell(image.data, gridSize, r, c, grid[r][c] === 0 ? COLOR_PATH : COLOR_WALL);
+      }
+    }
+    paintCell(image.data, gridSize, maze.start[0], maze.start[1], COLOR_START);
+    paintCell(image.data, gridSize, maze.end[0], maze.end[1], COLOR_END);
+    sourceCtx.putImageData(image, 0, 0);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = pixelSize;
+    canvas.height = pixelSize;
+    const ctx = canvas.getContext("2d");
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(source, 0, 0, pixelSize, pixelSize);
+    return canvas;
+  }
+
+  function mazeToDataUrl(maze, pixelSize) {
+    return renderMazeCanvas(maze, pixelSize || IMG_SIZE).toDataURL("image/png");
+  }
+
+  function generateMazeSet() {
+    const labels = [];
+    for (let i = 0; i < TOTAL_SOLVABLE; i += 1) labels.push(true);
+    for (let i = 0; i < TOTAL_UNSOLVABLE; i += 1) labels.push(false);
+    shuffle(labels);
+
+    return labels.map((shouldBeSolvable, index) => {
+      const generated = generatePerfectMaze(MAZE_CELLS);
+      const grid = cloneGrid(generated.grid);
+      if (!shouldBeSolvable) {
+        makeUnsolvable(grid, generated.end);
+      }
+      const actual = isSolvable(grid, generated.start, generated.end);
+      if (actual !== shouldBeSolvable) {
+        throw new Error("미로 생성 로직 오류 발생!");
+      }
+      const maze = {
+        id: index + 1,
+        grid,
+        start: generated.start,
+        end: generated.end,
+        solvable: actual,
+        imageUrl: "",
+      };
+      maze.imageUrl = mazeToDataUrl(maze, IMG_SIZE);
+      return maze;
+    });
+  }
+
+  global.MazeEngine = {
+    MAZE_CELLS,
+    IMG_SIZE,
+    TOTAL_SOLVABLE,
+    TOTAL_UNSOLVABLE,
+    generateMazeSet,
+    mazeToDataUrl,
+    isSolvable,
+  };
+})(window);

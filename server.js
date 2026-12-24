@@ -1,0 +1,585 @@
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+const express = require("express");
+const { Pool } = require("pg");
+
+loadEnvFile();
+
+const PORT = Number(process.env.PORT) || 10000;
+const ROOT = __dirname;
+const DAILY_PRIZE_RATE = 0.01;
+const PRIZE_MAZE_COUNT = 30;
+const MONTHLY_FEE_KRW = 300000;
+const FALLBACK_USD_KRW = 1335.4;
+const WWC_TOTAL_SUPPLY = 200005000;
+const WWC_START_PRICE_USD = 1;
+const WWC_PRICE_ISSUE_UNIT = 100;
+const DEFAULT_COMPANIES = [
+  { id: "hanbit", name: "한빛로보틱스" },
+  { id: "nebal", name: "네발로보" },
+  { id: "ares", name: "아레스모빌" },
+  { id: "skyon", name: "스카이온드론" },
+  { id: "mecha", name: "메카워크스" },
+  { id: "careo", name: "케어오" },
+];
+
+const pool = createPool();
+const app = express();
+let rates = { usdKrw: FALLBACK_USD_KRW, fetchedAt: 0 };
+
+app.use(express.json({ limit: "2mb" }));
+
+app.get("/api/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ ok: true, db: "postgres", client: "heidisql" });
+  } catch (error) {
+    res.status(503).json({ ok: false, error: "database_unavailable" });
+  }
+});
+
+app.get("/api/bootstrap", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    res.json(await bootstrapPayload(user));
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+app.post("/api/signup", async (req, res) => {
+  const body = req.body || {};
+  const role = body.role === "company" ? "company" : "member";
+  const name = text(body.name, 40);
+  const email = text(body.email, 120).toLowerCase();
+  const password = String(body.password || "");
+  const phone = String(body.phone || "").replace(/\D/g, "");
+  const walletAddress = text(body.walletAddress, 80);
+  if (!name || !email || password.length < 4 || !/^\d{6,15}$/.test(phone) || !walletAddress) {
+    return res.status(400).json({ error: "invalid_signup" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const existing = await client.query("SELECT * FROM users WHERE email = $1", [email]);
+    let user;
+    if (existing.rows[0]) {
+      if (!verifyPassword(password, existing.rows[0].password_hash)) {
+        await client.query("ROLLBACK");
+        return res.status(401).json({ error: "bad_password" });
+      }
+      const updated = await client.query(
+        `UPDATE users
+         SET role = $2, pi_id = $3, name = $4, phone = $5, country = $6, dial = $7,
+             lang = $8, wallet_address = $9, coin = $10
+         WHERE id = $1
+         RETURNING *`,
+        [
+          existing.rows[0].id,
+          role,
+          role === "company" ? "" : name,
+          name,
+          phone,
+          text(body.country, 8) || "KR",
+          text(body.dial, 8) || "+82",
+          text(body.lang, 8) || "ko",
+          walletAddress,
+          role === "company" ? "Pi" : "WWC",
+        ]
+      );
+      user = updated.rows[0];
+    } else {
+      const inserted = await client.query(
+        `INSERT INTO users (
+           id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         RETURNING *`,
+        [
+          crypto.randomUUID(),
+          role,
+          role === "company" ? "" : name,
+          name,
+          email,
+          hashPassword(password),
+          phone,
+          text(body.country, 8) || "KR",
+          text(body.dial, 8) || "+82",
+          text(body.lang, 8) || "ko",
+          walletAddress,
+          role === "company" ? "Pi" : "WWC",
+        ]
+      );
+      user = inserted.rows[0];
+    }
+    const token = crypto.randomBytes(32).toString("hex");
+    await client.query("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, user.id]);
+    await client.query("COMMIT");
+    const payload = await bootstrapPayload(user);
+    payload.token = token;
+    res.json(payload);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    sendError(res, error);
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/robots", async (req, res) => {
+  const body = req.body || {};
+  const companyName = text(body.company, 24);
+  const model = text(body.name, 24);
+  const type = text(body.type, 20) || "human";
+  const color = /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : "#1f6feb";
+  const imageUrl = String(body.imageUrl || "");
+  if (!companyName || !model || !imageUrl.startsWith("data:image/")) {
+    return res.status(400).json({ error: "invalid_robot" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    let company = (await client.query("SELECT * FROM companies WHERE name = $1", [companyName])).rows[0];
+    if (!company) {
+      const inserted = await client.query(
+        `INSERT INTO companies (id, name, short, color, custom)
+         VALUES ($1, $2, $3, $4, TRUE)
+         RETURNING *`,
+        ["custom-" + Date.now(), companyName, companyName.slice(0, 8).toUpperCase(), color]
+      );
+      company = inserted.rows[0];
+    }
+    const robotId = "custom-" + Date.now();
+    await client.query(
+      `INSERT INTO robots (id, name, type, company_id, color, image_url, custom)
+       VALUES ($1, $2, $3, $4, $5, $6, TRUE)`,
+      [robotId, model, type, company.id, color, imageUrl]
+    );
+    await client.query("COMMIT");
+    const user = await userFromRequest(req);
+    const payload = await bootstrapPayload(user);
+    payload.selectedRobotId = robotId;
+    res.json(payload);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    sendError(res, error);
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/subscribe", async (req, res) => {
+  const body = req.body || {};
+  const companyName = text(body.company, 24);
+  const fromWallet = text(body.fromWallet, 80);
+  const memo = text(body.memo, 40);
+  if (!companyName || !fromWallet) {
+    return res.status(400).json({ error: "invalid_subscribe" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await ensurePeriod(client);
+    const month = currentMonthKey();
+    const company = (await client.query("SELECT * FROM companies WHERE name = $1", [companyName])).rows[0];
+    await client.query(
+      `INSERT INTO subscriptions (id, company_id, company, plan_id, price_krw, month, demo, from_wallet, memo)
+       VALUES ($1, $2, $3, 'monthly', $4, $5, FALSE, $6, $7)
+       ON CONFLICT (company, month) DO UPDATE
+       SET company_id = EXCLUDED.company_id,
+           price_krw = EXCLUDED.price_krw,
+           demo = FALSE,
+           from_wallet = EXCLUDED.from_wallet,
+           memo = EXCLUDED.memo`,
+      [crypto.randomUUID(), company ? company.id : "", companyName, MONTHLY_FEE_KRW, month, fromWallet, memo]
+    );
+
+    let user = await userFromRequest(req, client);
+    if (user) {
+      const updated = await client.query(
+        `UPDATE users
+         SET role = 'company', name = $2, pi_id = '', wallet_address = $3, coin = 'Pi'
+         WHERE id = $1
+         RETURNING *`,
+        [user.id, companyName, fromWallet]
+      );
+      user = updated.rows[0];
+    }
+    await client.query("COMMIT");
+    res.json(await bootstrapPayload(user));
+  } catch (error) {
+    await client.query("ROLLBACK");
+    sendError(res, error);
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/prize", async (req, res) => {
+  const body = req.body || {};
+  const mazeId = Number(body.mazeId);
+  const robotId = text(body.robotId, 80);
+  const solvable = Boolean(body.solvable);
+  if (!Number.isInteger(mazeId) || mazeId < 1 || !robotId) {
+    return res.status(400).json({ error: "invalid_prize" });
+  }
+  if (!solvable) {
+    return res.status(400).json({ error: "unsolvable" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const user = await userFromRequest(req, client);
+    if (user && user.role === "company") {
+      await client.query("ROLLBACK");
+      return res.status(403).json({ error: "company_no_prize" });
+    }
+    if (user) {
+      const won = await client.query("SELECT 1 FROM won_mazes WHERE user_id = $1 AND maze_id = $2", [user.id, mazeId]);
+      if (won.rows[0]) {
+        await client.query("ROLLBACK");
+        return res.status(409).json({ error: "already_paid" });
+      }
+    }
+
+    const robot = (
+      await client.query(
+        `SELECT robots.name, companies.name AS company_name
+         FROM robots
+         JOIN companies ON companies.id = robots.company_id
+         WHERE robots.id = $1`,
+        [robotId]
+      )
+    ).rows[0];
+    if (!robot) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "unknown_robot" });
+    }
+
+    await ensurePeriod(client);
+    const state = (await client.query("SELECT * FROM platform_state WHERE id = 1 FOR UPDATE")).rows[0];
+    const subscriptions = (
+      await client.query("SELECT price_krw FROM subscriptions WHERE month = $1", [currentMonthKey()])
+    ).rows;
+    const monthlyTotal = subscriptions.reduce((sum, item) => sum + Number(item.price_krw || 0), 0);
+    const usdKrw = await currentUsdKrw();
+    const budgetUsd = (monthlyTotal * DAILY_PRIZE_RATE) / usdKrw;
+    const remainUsd = Math.max(0, budgetUsd - Number(state.daily_paid_usd || 0));
+    const price = wwcPrice(state.wwc_issued);
+    const remainWwc = remainUsd / price;
+    const supplyRemain = Math.max(0, WWC_TOTAL_SUPPLY - Number(state.wwc_issued || 0));
+    if (remainUsd <= 0 || remainWwc <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "daily_exhausted" });
+    }
+    if (supplyRemain <= 0) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "supply_exhausted" });
+    }
+
+    const perWin = budgetUsd / PRIZE_MAZE_COUNT / price;
+    const amount = roundMoney(Math.min(perWin || remainWwc, remainWwc, supplyRemain));
+    const paidUsd = roundMoney(amount * price);
+    const memberId = user && user.role !== "company" ? user.pi_id || user.name : "guest";
+
+    await client.query(
+      `UPDATE platform_state
+       SET wwc_issued = wwc_issued + $1,
+           daily_paid = daily_paid + $1,
+           daily_paid_usd = daily_paid_usd + $2
+       WHERE id = 1`,
+      [amount, paidUsd]
+    );
+    if (user) {
+      await client.query("UPDATE users SET wallet_wwc = wallet_wwc + $2 WHERE id = $1", [user.id, amount]);
+      await client.query("INSERT INTO won_mazes (user_id, maze_id) VALUES ($1, $2)", [user.id, mazeId]);
+    }
+    await client.query(
+      `INSERT INTO success_records (id, user_id, member_id, prize, robot_model, maze_id, paid_usd)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [crypto.randomUUID(), user ? user.id : null, memberId, amount, robot.name, mazeId, paidUsd]
+    );
+    await client.query(
+      `DELETE FROM success_records
+       WHERE id IN (
+         SELECT id FROM success_records
+         ORDER BY created_at DESC
+         OFFSET 1000
+       )`
+    );
+    await client.query("COMMIT");
+
+    const freshUser = user ? (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0] : null;
+    const payload = await bootstrapPayload(freshUser);
+    payload.prize = { amount, paidUsd, robotModel: robot.name, memberId };
+    res.json(payload);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    sendError(res, error);
+  } finally {
+    client.release();
+  }
+});
+
+app.use((req, res, next) => {
+  if (/^\/(server\.js|package\.json|package-lock\.json|render\.yaml|\.env|db\/|node_modules\/)/.test(req.path)) {
+    res.status(404).end();
+    return;
+  }
+  next();
+});
+app.use("/css", express.static(path.join(ROOT, "css")));
+app.use("/js", express.static(path.join(ROOT, "js")));
+app.get(["/", "/index.html"], (_req, res) => {
+  res.sendFile(path.join(ROOT, "index.html"));
+});
+
+app.use((req, res) => {
+  if (req.path.startsWith("/api/")) {
+    res.status(404).json({ error: "not_found" });
+    return;
+  }
+  res.sendFile(path.join(ROOT, "index.html"));
+});
+
+start().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});
+
+async function start() {
+  if (!process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required");
+  }
+  const schema = fs.readFileSync(path.join(ROOT, "db", "schema.sql"), "utf8");
+  await pool.query(schema);
+  await ensurePeriod(pool);
+  app.listen(PORT, () => {
+    console.log("roboad listening on " + PORT);
+  });
+}
+
+function createPool() {
+  const url = process.env.DATABASE_URL || "";
+  const sslNeeded = process.env.DATABASE_SSL === "true" || /render\.com|sslmode=require/.test(url);
+  return new Pool({
+    connectionString: url,
+    ssl: sslNeeded ? { rejectUnauthorized: false } : undefined,
+  });
+}
+
+function loadEnvFile() {
+  const file = path.join(__dirname, ".env");
+  if (!fs.existsSync(file)) return;
+  fs.readFileSync(file, "utf8")
+    .split(/\r?\n/)
+    .forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) return;
+      const index = trimmed.indexOf("=");
+      if (index < 1) return;
+      const key = trimmed.slice(0, index).trim();
+      const value = trimmed.slice(index + 1).trim();
+      if (!process.env[key]) process.env[key] = value;
+    });
+}
+
+async function bootstrapPayload(user) {
+  await ensurePeriod(pool);
+  const state = (await pool.query("SELECT * FROM platform_state WHERE id = 1")).rows[0];
+  const companies = (await pool.query("SELECT id, name, short, color FROM companies ORDER BY custom, name")).rows;
+  const robots = (
+    await pool.query(
+      `SELECT robots.id, robots.name, robots.type, robots.company_id AS "companyId",
+              robots.color, robots.image_url AS "imageUrl", companies.name AS "companyName"
+       FROM robots
+       JOIN companies ON companies.id = robots.company_id
+       ORDER BY robots.custom, robots.created_at, robots.id`
+    )
+  ).rows;
+  const subscriptions = (
+    await pool.query(
+      `SELECT company_id AS "companyId", company, plan_id AS "planId", price_krw AS price, month, demo
+       FROM subscriptions
+       WHERE month = $1
+       ORDER BY demo DESC, company`,
+      [currentMonthKey()]
+    )
+  ).rows;
+  const successRecords = (
+    await pool.query(
+      `SELECT id, member_id AS "memberId", prize, robot_model AS "robotModel", maze_id AS "mazeId", created_at AS at
+       FROM success_records
+       ORDER BY created_at ASC`
+    )
+  ).rows.map((row) => ({
+    id: row.id,
+    memberId: row.memberId,
+    prize: Number(row.prize),
+    robotModel: row.robotModel,
+    mazeId: Number(row.mazeId),
+    at: new Date(row.at).toISOString(),
+  }));
+  const wonMazeIds = user
+    ? (await pool.query("SELECT maze_id FROM won_mazes WHERE user_id = $1", [user.id])).rows.map((row) => Number(row.maze_id))
+    : [];
+
+  return {
+    db: true,
+    user: user ? publicUser(user) : null,
+    wallet: user ? Number(user.wallet_wwc) : 0,
+    subscribed: Boolean(user && user.role === "company"),
+    wwcIssued: Number(state.wwc_issued),
+    dailyDate: state.daily_date,
+    dailyPaid: Number(state.daily_paid),
+    dailyPaidUsd: Number(state.daily_paid_usd),
+    prizeMonth: state.prize_month,
+    companies,
+    robots,
+    subscriptions: subscriptions.map((item) => ({
+      companyId: item.companyId,
+      company: item.company,
+      planId: item.planId,
+      price: Number(item.price),
+      month: item.month,
+      demo: Boolean(item.demo),
+    })),
+    successRecords,
+    wonMazeIds,
+  };
+}
+
+async function ensurePeriod(db) {
+  const month = currentMonthKey();
+  const day = currentDayKey();
+  const state = (await db.query("SELECT * FROM platform_state WHERE id = 1")).rows[0];
+  if (!state) return;
+  if (state.prize_month !== month) {
+    await db.query("UPDATE platform_state SET prize_month = $1 WHERE id = 1", [month]);
+  }
+  for (const company of DEFAULT_COMPANIES) {
+    await db.query(
+      `INSERT INTO subscriptions (id, company_id, company, plan_id, price_krw, month, demo)
+       VALUES ($1, $2, $3, 'monthly', $4, $5, TRUE)
+       ON CONFLICT (company, month) DO NOTHING`,
+      ["demo-" + company.id + "-" + month, company.id, company.name, MONTHLY_FEE_KRW, month]
+    );
+  }
+  if (state.daily_date !== day) {
+    await db.query(
+      `UPDATE platform_state
+       SET daily_date = $1, daily_paid = 0, daily_paid_usd = 0
+       WHERE id = 1`,
+      [day]
+    );
+  }
+}
+
+async function userFromRequest(req, db) {
+  const header = String(req.headers.authorization || "");
+  const token = header.startsWith("Bearer ") ? header.slice(7) : "";
+  if (!token) return null;
+  const query = db || pool;
+  const result = await query.query(
+    `SELECT users.*
+     FROM sessions
+     JOIN users ON users.id = sessions.user_id
+     WHERE sessions.token = $1`,
+    [token]
+  );
+  return result.rows[0] || null;
+}
+
+function publicUser(user) {
+  return {
+    id: user.id,
+    name: user.name,
+    piId: user.pi_id,
+    email: user.email,
+    role: user.role,
+    coin: user.coin,
+    walletAddress: user.wallet_address,
+    country: user.country,
+    dial: user.dial,
+    phone: user.phone,
+    lang: user.lang,
+  };
+}
+
+async function currentUsdKrw() {
+  if (Date.now() - rates.fetchedAt < 10 * 60 * 1000) return rates.usdKrw;
+  try {
+    const response = await fetch("https://open.er-api.com/v6/latest/USD");
+    const data = await response.json();
+    if (data && data.rates && Number(data.rates.KRW) > 0) {
+      rates = { usdKrw: Number(data.rates.KRW), fetchedAt: Date.now() };
+    }
+  } catch (error) {
+    rates.fetchedAt = Date.now();
+  }
+  return rates.usdKrw;
+}
+
+function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 32).toString("hex");
+  return salt + ":" + hash;
+}
+
+function verifyPassword(password, stored) {
+  const parts = String(stored || "").split(":");
+  if (parts.length !== 2) return false;
+  const hash = crypto.scryptSync(password, parts[0], 32);
+  const expected = Buffer.from(parts[1], "hex");
+  return hash.length === expected.length && crypto.timingSafeEqual(hash, expected);
+}
+
+function wwcPrice(issued) {
+  return roundPrice(WWC_START_PRICE_USD + (Number(issued) || 0) / WWC_PRICE_ISSUE_UNIT);
+}
+
+function currentMonthKey() {
+  const now = seoulNow();
+  return now.year + "-" + pad2(now.month);
+}
+
+function currentDayKey() {
+  const now = seoulNow();
+  return now.year + "-" + pad2(now.month) + "-" + pad2(now.day);
+}
+
+function seoulNow() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
+  const read = (type) => Number(parts.find((part) => part.type === type).value);
+  return { year: read("year"), month: read("month"), day: read("day") };
+}
+
+function roundMoney(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+}
+
+function roundPrice(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
+}
+
+function pad2(value) {
+  return String(value).padStart(2, "0");
+}
+
+function text(value, max) {
+  return String(value || "").trim().slice(0, max);
+}
+
+function sendError(res, error) {
+  console.error(error);
+  res.status(500).json({ error: "server_error" });
+}

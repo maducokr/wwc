@@ -1,0 +1,18 @@
+{
+  "name": "roboad-maze",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Robot advertising maze app with Render PostgreSQL",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check js/app.js && node --check js/api.js && node --check js/i18n.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  }
+}

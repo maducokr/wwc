@@ -1,0 +1,49 @@
+(function () {
+  const TOKEN_KEY = "robo-ad-maze-session";
+
+  function token() {
+    return localStorage.getItem(TOKEN_KEY) || "";
+  }
+
+  function setToken(value) {
+    if (value) localStorage.setItem(TOKEN_KEY, value);
+    else localStorage.removeItem(TOKEN_KEY);
+  }
+
+  async function request(path, options) {
+    const headers = Object.assign({ "Content-Type": "application/json" }, (options && options.headers) || {});
+    if (token()) headers.Authorization = "Bearer " + token();
+    const response = await fetch(path, Object.assign({}, options, { headers: headers }));
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error(data.error || "request_failed");
+      error.status = response.status;
+      error.code = data.error;
+      throw error;
+    }
+    return data;
+  }
+
+  window.RoboApi = {
+    token: token,
+    setToken: setToken,
+    health: function () {
+      return request("/api/health");
+    },
+    bootstrap: function () {
+      return request("/api/bootstrap");
+    },
+    signup: function (body) {
+      return request("/api/signup", { method: "POST", body: JSON.stringify(body) });
+    },
+    registerRobot: function (body) {
+      return request("/api/robots", { method: "POST", body: JSON.stringify(body) });
+    },
+    subscribe: function (body) {
+      return request("/api/subscribe", { method: "POST", body: JSON.stringify(body) });
+    },
+    prize: function (body) {
+      return request("/api/prize", { method: "POST", body: JSON.stringify(body) });
+    },
+  };
+})();
