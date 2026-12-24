@@ -1639,14 +1639,6 @@
         els.prizeResult.innerHTML =
           t("prizeSuccess", { amount: wwcAmount(amount) }) +
           "<br />" +
-          wwcPriceText() +
-          "<br />" +
-          t("dailyPrizePaidNote", {
-            daily: wwcAmount(dailyPrizeBudget()),
-            paid: wwcAmount(dailyPrizePaid()),
-            remain: wwcAmount(dailyPrizeRemaining()),
-          }) +
-          "<br />" +
           t("receiveWallet", { address: currentUserWallet() }) +
           "<br />" +
           t("platformPayWallet", { address: PLATFORM_WALLETS.wwcPay });
@@ -1693,14 +1685,6 @@
     els.prizeResult.hidden = false;
     els.prizeResult.innerHTML =
       t("prizeSuccess", { amount: wwcAmount(amount) }) +
-      "<br />" +
-      wwcPriceText() +
-      "<br />" +
-      t("dailyPrizePaidNote", {
-        daily: wwcAmount(dailyPrizeBudget()),
-        paid: wwcAmount(dailyPrizePaid()),
-        remain: wwcAmount(dailyPrizeRemaining()),
-      }) +
       "<br />" +
       t("receiveWallet", { address: currentUserWallet() }) +
       "<br />" +
