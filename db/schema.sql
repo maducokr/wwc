@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
   dial TEXT NOT NULL,
   lang TEXT NOT NULL,
   wallet_address TEXT NOT NULL,
+  homepage TEXT NOT NULL DEFAULT '',
   coin TEXT NOT NULL,
   wallet_wwc NUMERIC(18, 4) NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -26,6 +27,7 @@ CREATE TABLE IF NOT EXISTS companies (
   name TEXT NOT NULL UNIQUE,
   short TEXT NOT NULL,
   color TEXT NOT NULL,
+  homepage TEXT NOT NULL DEFAULT '',
   custom BOOLEAN NOT NULL DEFAULT FALSE
 );
 
@@ -85,13 +87,13 @@ CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
 
 INSERT INTO platform_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO companies (id, name, short, color, custom) VALUES
-  ('hanbit', '한빛로보틱스', 'HANBIT', '#1f6feb', FALSE),
-  ('nebal', '네발로보', 'NEBAL', '#d97706', FALSE),
-  ('ares', '아레스모빌', 'ARES', '#6b7280', FALSE),
-  ('skyon', '스카이온드론', 'SKYON', '#0ea5e9', FALSE),
-  ('mecha', '메카워크스', 'MECHA', '#16a34a', FALSE),
-  ('careo', '케어오', 'CAREO', '#db2777', FALSE)
+INSERT INTO companies (id, name, short, color, homepage, custom) VALUES
+  ('hanbit', '한빛로보틱스', 'HANBIT', '#1f6feb', 'company.html?id=hanbit', FALSE),
+  ('nebal', '네발로보', 'NEBAL', '#d97706', 'company.html?id=nebal', FALSE),
+  ('ares', '아레스모빌', 'ARES', '#6b7280', 'company.html?id=ares', FALSE),
+  ('skyon', '스카이온드론', 'SKYON', '#0ea5e9', 'company.html?id=skyon', FALSE),
+  ('mecha', '메카워크스', 'MECHA', '#16a34a', 'company.html?id=mecha', FALSE),
+  ('careo', '케어오', 'CAREO', '#db2777', 'company.html?id=careo', FALSE)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO robots (id, name, type, company_id, color, custom) VALUES

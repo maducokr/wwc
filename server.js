@@ -56,7 +56,11 @@ app.post("/api/signup", async (req, res) => {
   const password = String(body.password || "");
   const phone = String(body.phone || "").replace(/\D/g, "");
   const walletAddress = text(body.walletAddress, 80);
+  const homepage = role === "company" ? text(body.homepage, 120) : "";
   if (!name || !email || password.length < 4 || !/^\d{6,15}$/.test(phone) || !walletAddress) {
+    return res.status(400).json({ error: "invalid_signup" });
+  }
+  if (role === "company" && !homepage) {
     return res.status(400).json({ error: "invalid_signup" });
   }
 
@@ -73,7 +77,7 @@ app.post("/api/signup", async (req, res) => {
       const updated = await client.query(
         `UPDATE users
          SET role = $2, pi_id = $3, name = $4, phone = $5, country = $6, dial = $7,
-             lang = $8, wallet_address = $9, coin = $10
+             lang = $8, wallet_address = $9, coin = $10, homepage = $11
          WHERE id = $1
          RETURNING *`,
         [
@@ -87,14 +91,15 @@ app.post("/api/signup", async (req, res) => {
           text(body.lang, 8) || "ko",
           walletAddress,
           role === "company" ? "Pi" : "WWC",
+          homepage,
         ]
       );
       user = updated.rows[0];
     } else {
       const inserted = await client.query(
         `INSERT INTO users (
-           id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+           id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin, homepage
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
          RETURNING *`,
         [
           crypto.randomUUID(),
@@ -109,9 +114,22 @@ app.post("/api/signup", async (req, res) => {
           text(body.lang, 8) || "ko",
           walletAddress,
           role === "company" ? "Pi" : "WWC",
+          homepage,
         ]
       );
       user = inserted.rows[0];
+    }
+    if (role === "company") {
+      const existingCompany = await client.query("SELECT * FROM companies WHERE name = $1", [name]);
+      if (existingCompany.rows[0]) {
+        await client.query("UPDATE companies SET homepage = $1 WHERE id = $2", [homepage, existingCompany.rows[0].id]);
+      } else {
+        await client.query(
+          `INSERT INTO companies (id, name, short, color, homepage, custom)
+           VALUES ($1, $2, $3, $4, $5, TRUE)`,
+          ["custom-" + Date.now(), name, name.slice(0, 8).toUpperCase(), "#1f6feb", homepage]
+        );
+      }
     }
     const token = crypto.randomBytes(32).toString("hex");
     await client.query("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, user.id]);
@@ -134,6 +152,7 @@ app.post("/api/robots", async (req, res) => {
   const type = text(body.type, 20) || "human";
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : "#1f6feb";
   const imageUrl = String(body.imageUrl || "");
+  const homepage = text(body.homepage, 120);
   if (!companyName || !model || !imageUrl.startsWith("data:image/")) {
     return res.status(400).json({ error: "invalid_robot" });
   }
@@ -144,12 +163,15 @@ app.post("/api/robots", async (req, res) => {
     let company = (await client.query("SELECT * FROM companies WHERE name = $1", [companyName])).rows[0];
     if (!company) {
       const inserted = await client.query(
-        `INSERT INTO companies (id, name, short, color, custom)
-         VALUES ($1, $2, $3, $4, TRUE)
+        `INSERT INTO companies (id, name, short, color, homepage, custom)
+         VALUES ($1, $2, $3, $4, $5, TRUE)
          RETURNING *`,
-        ["custom-" + Date.now(), companyName, companyName.slice(0, 8).toUpperCase(), color]
+        ["custom-" + Date.now(), companyName, companyName.slice(0, 8).toUpperCase(), color, homepage]
       );
       company = inserted.rows[0];
+    } else if (homepage) {
+      await client.query("UPDATE companies SET homepage = $1 WHERE id = $2", [homepage, company.id]);
+      company.homepage = homepage;
     }
     const robotId = "custom-" + Date.now();
     await client.query(
@@ -337,6 +359,9 @@ app.use("/js", express.static(path.join(ROOT, "js")));
 app.get(["/", "/index.html"], (_req, res) => {
   res.sendFile(path.join(ROOT, "index.html"));
 });
+app.get("/company.html", (_req, res) => {
+  res.sendFile(path.join(ROOT, "company.html"));
+});
 
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) {
@@ -356,7 +381,15 @@ async function start() {
     throw new Error("DATABASE_URL is required");
   }
   const schema = fs.readFileSync(path.join(ROOT, "db", "schema.sql"), "utf8");
+  await pool.query("ALTER TABLE companies ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''").catch(() => {});
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''").catch(() => {});
   await pool.query(schema);
+  await pool.query("ALTER TABLE companies ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
+  await pool.query(`
+    UPDATE companies SET homepage = 'company.html?id=' || id
+    WHERE custom = FALSE AND (homepage IS NULL OR homepage = '')
+  `);
   await ensurePeriod(pool);
   app.listen(PORT, () => {
     console.log("roboad listening on " + PORT);
@@ -391,7 +424,7 @@ function loadEnvFile() {
 async function bootstrapPayload(user) {
   await ensurePeriod(pool);
   const state = (await pool.query("SELECT * FROM platform_state WHERE id = 1")).rows[0];
-  const companies = (await pool.query("SELECT id, name, short, color FROM companies ORDER BY custom, name")).rows;
+  const companies = (await pool.query("SELECT id, name, short, color, homepage FROM companies ORDER BY custom, name")).rows;
   const robots = (
     await pool.query(
       `SELECT robots.id, robots.name, robots.type, robots.company_id AS "companyId",
@@ -503,6 +536,7 @@ function publicUser(user) {
     role: user.role,
     coin: user.coin,
     walletAddress: user.wallet_address,
+    homepage: user.homepage || "",
     country: user.country,
     dial: user.dial,
     phone: user.phone,

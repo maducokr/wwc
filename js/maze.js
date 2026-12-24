@@ -1,8 +1,8 @@
 (function (global) {
   const MAZE_CELLS = 16;
   const IMG_SIZE = 512;
-  const TOTAL_SOLVABLE = 15;
-  const TOTAL_UNSOLVABLE = 35;
+  const TOTAL_SOLVABLE = 300;
+  const TOTAL_UNSOLVABLE = 700;
   const COLOR_WALL = [20, 20, 20];
   const COLOR_PATH = [255, 255, 255];
   const COLOR_START = [46, 204, 113];
@@ -280,7 +280,7 @@
       if (actual !== shouldBeSolvable) {
         throw new Error("미로 생성 로직 오류 발생!");
       }
-      const maze = {
+      return {
         id: index + 1,
         grid,
         start: generated.start,
@@ -288,8 +288,6 @@
         solvable: actual,
         imageUrl: "",
       };
-      maze.imageUrl = mazeToDataUrl(maze, IMG_SIZE);
-      return maze;
     });
   }
 

@@ -91,6 +91,10 @@
               </select>
             </label>
             <label id="signupIdentityLabel"><span id="signupIdentityText">Pi ID</span><input name="name" id="signupIdentityInput" required maxlength="40" placeholder="Pi ID" /></label>
+            <label id="signupHomepageLabel" hidden>
+              <span data-i18n="companyHomepage">회사 홈페이지 주소</span>
+              <input name="homepage" id="signupHomepageInput" maxlength="120" data-i18n-placeholder="companyHomepagePlaceholder" placeholder="https://회사홈페이지" />
+            </label>
             <label>
               <span data-i18n="phone">휴대폰 번호</span>
               <div class="phone-row">
@@ -182,6 +186,7 @@
           <p class="muted" data-i18n="registerDesc">월 구독료 30만원을 Pi로 낸 로봇 회사가 광고할 로봇을 등록합니다. 로봇 이미지는 휴대폰 갤러리에서 고르며, 512 × 512 픽셀로 맞춰 저장됩니다.</p>
           <form class="form" id="registerForm">
             <label><span data-i18n="makerCompany">제조회사</span><input name="company" required maxlength="24" /></label>
+            <label><span data-i18n="companyHomepage">홈페이지 주소</span><input name="homepage" maxlength="120" data-i18n-placeholder="companyHomepagePlaceholder" placeholder="https://회사홈페이지" /></label>
             <label><span data-i18n="robotModel">로봇모델명</span><input name="name" required maxlength="24" data-i18n-placeholder="robotModel" placeholder="로봇모델명" /></label>
             <label>
               <span data-i18n="robotImage">로봇 이미지</span>
@@ -253,7 +258,7 @@
             <li data-i18n="help14">WWC 가격은 $1에서 시작하며, 발행된 WWC가 늘수록 가격이 상승할 수 있습니다.</li>
             <li data-i18n="help12">하루 상금 지급액은 월 구독료 총액의 1%이며, 일반 회원에게 WWC로 지급됩니다.</li>
             <li data-i18n="help13">WWC 코인 발행량은 200,005,000개로 고정되어 있습니다.</li>
-            <li data-i18n="help9">게임을 시작하면 미로 50개 중 하나가 무작위로 선택됩니다. 그중 30%는 탈출 가능하고, 70%는 출구가 막혀 있습니다.</li>
+            <li data-i18n="help9">게임을 시작하면 미로 1000개 중 하나가 무작위로 선택됩니다. 그중 30%는 탈출 가능하고, 70%는 출구가 막혀 있습니다.</li>
             <li data-i18n="help17">로봇이 미로를 찾아가는 과정은 화면에 모두 공개됩니다. 지나간 길, 막다른 길, 되돌아가는 길이 실시간으로 표시됩니다.</li>
             <li data-i18n="help15">미로 탈출에 성공하면 회원 ID, 상금, 로봇모델명이 기록되고 시간별 순위에 표시됩니다.</li>
             <li data-i18n="help16">회원, 로봇, 구독료, 상금, 순위는 Render PostgreSQL에 저장되며 HeidiSQL로 확인할 수 있습니다.</li>

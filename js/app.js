@@ -27,12 +27,12 @@
     monthly: { name: "planMonthlyName", desc: "planMonthlyDesc" },
   };
   const COMPANIES = [
-    { id: "hanbit", name: "한빛로보틱스", short: "HANBIT", color: "#1f6feb" },
-    { id: "nebal", name: "네발로보", short: "NEBAL", color: "#d97706" },
-    { id: "ares", name: "아레스모빌", short: "ARES", color: "#6b7280" },
-    { id: "skyon", name: "스카이온드론", short: "SKYON", color: "#0ea5e9" },
-    { id: "mecha", name: "메카워크스", short: "MECHA", color: "#16a34a" },
-    { id: "careo", name: "케어오", short: "CAREO", color: "#db2777" },
+    { id: "hanbit", name: "한빛로보틱스", short: "HANBIT", color: "#1f6feb", homepage: "company.html?id=hanbit" },
+    { id: "nebal", name: "네발로보", short: "NEBAL", color: "#d97706", homepage: "company.html?id=nebal" },
+    { id: "ares", name: "아레스모빌", short: "ARES", color: "#6b7280", homepage: "company.html?id=ares" },
+    { id: "skyon", name: "스카이온드론", short: "SKYON", color: "#0ea5e9", homepage: "company.html?id=skyon" },
+    { id: "mecha", name: "메카워크스", short: "MECHA", color: "#16a34a", homepage: "company.html?id=mecha" },
+    { id: "careo", name: "케어오", short: "CAREO", color: "#db2777", homepage: "company.html?id=careo" },
   ];
   const DEFAULT_ROBOTS = [
     { id: "h1", name: "한빛 H1", type: "human", companyId: "hanbit", color: "#1f6feb" },
@@ -129,6 +129,11 @@
     homeTopRobots: document.getElementById("homeTopRobots"),
     rankTopMembers: document.getElementById("rankTopMembers"),
     rankTopRobots: document.getElementById("rankTopRobots"),
+    companyHomeTitle: document.getElementById("companyHomeTitle"),
+    companyHomeAddress: document.getElementById("companyHomeAddress"),
+    companyHomeFrame: document.getElementById("companyHomeFrame"),
+    companyHomeOpen: document.getElementById("companyHomeOpen"),
+    companyGameButton: document.getElementById("companyGameButton"),
   };
 
   function localeNumber(value) {
@@ -366,6 +371,8 @@
     input.maxLength = isCompany ? 24 : 40;
     const coinNote = document.getElementById("signupCoinNote");
     const walletInput = document.querySelector('#signupForm input[name="walletAddress"]');
+    const homepageLabel = document.getElementById("signupHomepageLabel");
+    const homepageInput = document.getElementById("signupHomepageInput");
     if (coinNote) {
       coinNote.textContent = isCompany
         ? t("signupCoinCompany")
@@ -373,6 +380,11 @@
     }
     if (walletInput) {
       walletInput.placeholder = isCompany ? t("walletPlaceholderPi") : t("walletPlaceholderWwc");
+    }
+    if (homepageLabel) homepageLabel.hidden = !isCompany;
+    if (homepageInput) {
+      homepageInput.required = isCompany;
+      if (!isCompany) homepageInput.value = "";
     }
   }
 
@@ -440,6 +452,7 @@
         name: robot.companyName || t("customMaker"),
         short: (robot.companyName || "AD").slice(0, 8).toUpperCase(),
         color: robot.color || "#1f6feb",
+        homepage: robot.homepage || "",
       }
     );
   }
@@ -760,13 +773,13 @@
   }
 
   function showScreen(name) {
-    if (name !== "game") stopSearch(false);
+    if (name !== "game" && name !== "company") stopSearch(false);
     document.querySelectorAll(".screen").forEach((screen) => {
       screen.classList.toggle("active", screen.id === "screen-" + name);
     });
     setMenu(false);
     if (name === "game") {
-      pickRandomMaze();
+      if (!(arguments[1] && arguments[1].keepMaze && selectedMaze())) pickRandomMaze();
       prepareGame();
     }
     if (name === "home") renderHomeAds();
@@ -868,7 +881,7 @@
     container.addEventListener("pointerleave", resume);
   }
 
-  function createMarqueeCard(robot, decorative) {
+  function createMarqueeCard(robot, decorative, allowHomepage) {
     const company = companyOf(robot);
     const button = document.createElement("button");
     button.type = "button";
@@ -893,8 +906,46 @@
       " · " +
       typeLabel(robot.type) +
       "</p></div>";
-    button.addEventListener("click", () => selectRobot(robot));
+    bindRobotCardPress(button, robot, !!allowHomepage);
     return button;
+  }
+
+  function companyHomepage(company) {
+    return "company.html?id=" + encodeURIComponent((company && company.id) || "custom");
+  }
+
+  function openCompanyHomepage(robot) {
+    const company = companyOf(robot);
+    window.location.assign(companyHomepage(company));
+  }
+
+  function bindRobotCardPress(button, robot, allowHomepage) {
+    let timer = 0;
+    let opened = false;
+    const clearTimer = () => {
+      if (timer) window.clearTimeout(timer);
+      timer = 0;
+    };
+    button.addEventListener("pointerdown", (event) => {
+      if (!allowHomepage || event.button) return;
+      opened = false;
+      clearTimer();
+      timer = window.setTimeout(() => {
+        timer = 0;
+        opened = true;
+        openCompanyHomepage(robot);
+      }, 3000);
+    });
+    button.addEventListener("pointerup", clearTimer);
+    button.addEventListener("pointercancel", clearTimer);
+    button.addEventListener("click", (event) => {
+      if (opened) {
+        event.preventDefault();
+        opened = false;
+        return;
+      }
+      selectRobot(robot);
+    });
   }
 
   function renderRobotMarquee(container, robots) {
@@ -913,7 +964,7 @@
       group.className = "robot-marquee-group";
       if (decorative) group.setAttribute("aria-hidden", "true");
       robots.forEach((robot) => {
-        group.appendChild(createMarqueeCard(robot, decorative));
+        group.appendChild(createMarqueeCard(robot, decorative, container.id === "homeRobotMarquee"));
       });
       track.appendChild(group);
     });
@@ -959,7 +1010,7 @@
       " · " +
       typeLabel(robot.type) +
       "</p></div>";
-    button.addEventListener("click", () => selectRobot(robot));
+    bindRobotCardPress(button, robot, false);
     return button;
   }
 
@@ -1351,6 +1402,7 @@
       els.startSearchButton.disabled = true;
       return;
     }
+    if (!maze.imageUrl) maze.imageUrl = window.MazeEngine.mazeToDataUrl(maze);
     els.gameMazeImage.src = maze.imageUrl;
     if (robot) {
       els.gameIntro.hidden = false;
@@ -1698,9 +1750,11 @@
       state.selectedMazeId = null;
       state.robotPos = null;
       updateHeader();
-      if (document.getElementById("screen-game").classList.contains("active")) {
-        pickRandomMaze();
-        prepareGame();
+      if (
+        document.getElementById("screen-game").classList.contains("active") ||
+        new URLSearchParams(window.location.search).get("game") === "1"
+      ) {
+        showScreen("game");
       }
     }, 20);
   }
@@ -1714,6 +1768,9 @@
       button.addEventListener("click", () => showScreen(button.dataset.screen));
     });
     document.getElementById("homeButton").addEventListener("click", () => showScreen("home"));
+    if (els.companyGameButton) {
+      els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
+    }
     document.getElementById("goRobotButton").addEventListener("click", () => showScreen("robots"));
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
 
@@ -1734,6 +1791,11 @@
       }
       state.country = country.code;
       state.lang = country.lang;
+      const homepage = isCompany && form.homepage ? form.homepage.value.trim() : "";
+      if (isCompany && !homepage) {
+        document.getElementById("signupNotice").textContent = t("companyHomepageRequired");
+        return;
+      }
       const user = {
         name: identity,
         piId: isCompany ? "" : identity,
@@ -1741,6 +1803,7 @@
         role: form.role.value,
         coin: signupCoin(),
         walletAddress: form.walletAddress.value.trim(),
+        homepage: homepage,
         country: country.code,
         dial: country.dial,
         phone: phone,
@@ -1756,6 +1819,7 @@
               phone: phone,
               role: user.role,
               walletAddress: user.walletAddress,
+              homepage: homepage,
               country: country.code,
               dial: country.dial,
               lang: country.lang,
@@ -1763,6 +1827,21 @@
           );
         } else {
           state.user = user;
+          if (isCompany) {
+            let company = state.companies.find((item) => item.name === identity);
+            if (!company) {
+              company = {
+                id: "custom-" + Date.now(),
+                name: identity,
+                short: identity.slice(0, 8).toUpperCase(),
+                color: "#1f6feb",
+                homepage: homepage,
+              };
+              state.companies.push(company);
+            } else {
+              company.homepage = homepage;
+            }
+          }
         }
         saveState();
         applyLanguage();
@@ -1804,6 +1883,7 @@
               type: form.type.value,
               color: form.color.value,
               imageUrl: imageUrl,
+              homepage: form.homepage ? form.homepage.value.trim() : "",
             })
           );
           saveState();
@@ -1823,9 +1903,12 @@
             name: companyName,
             short: companyName.slice(0, 8).toUpperCase(),
             color: form.color.value,
+            homepage: form.homepage ? form.homepage.value.trim() : "",
           };
           state.companies.push(company);
           createdCompany = true;
+        } else if (form.homepage && form.homepage.value.trim()) {
+          company.homepage = form.homepage.value.trim();
         }
         const robot = {
           id: "custom-" + Date.now(),

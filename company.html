@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>제조회사 홈페이지</title>
+    <link rel="stylesheet" href="css/app.css" />
+  </head>
+  <body class="company-home-page">
+    <header class="topbar">
+      <div class="brand">
+        <strong id="companyHomeName">제조회사</strong>
+        <span id="companyHomeAddress">홈페이지</span>
+      </div>
+    </header>
+    <main class="app-shell">
+      <section class="screen active" id="screen-company-home">
+        <div class="card company-home-card">
+          <img class="company-home-logo" id="companyHomeLogo" alt="" />
+          <h1 id="companyHomeTitle">제조회사 홈페이지</h1>
+          <p class="muted" id="companyHomeLead">로봇 제조회사 홈페이지입니다.</p>
+          <p class="company-home-url" id="companyHomeUrl"></p>
+          <div class="company-home-site" id="companyHomeSite" hidden>
+            <iframe id="companyHomeFrame" title="제조회사 홈페이지"></iframe>
+          </div>
+          <a class="primary company-home-open" id="companyHomeOpen" hidden target="_blank" rel="noopener">홈페이지 열기</a>
+          <button class="primary" id="companyGameButton" type="button">게임</button>
+        </div>
+      </section>
+    </main>
+    <script src="js/company.js"></script>
+  </body>
+</html>
