@@ -94,23 +94,103 @@
     return false;
   }
 
-  function makeUnsolvable(grid, end) {
+  function isAdjacent(a, b) {
+    return Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) === 1;
+  }
+
+  function openNeighborCount(grid, cell) {
     const size = grid.length;
-    const er = end[0];
-    const ec = end[1];
     const dirs = [
-      [0, -1],
-      [-1, 0],
       [0, 1],
+      [0, -1],
       [1, 0],
+      [-1, 0],
     ];
+    let count = 0;
     for (let i = 0; i < dirs.length; i += 1) {
-      const nr = er + dirs[i][0];
-      const nc = ec + dirs[i][1];
+      const nr = cell[0] + dirs[i][0];
+      const nc = cell[1] + dirs[i][1];
       if (nr >= 0 && nr < size && nc >= 0 && nc < size && grid[nr][nc] === 0) {
-        grid[nr][nc] = 1;
+        count += 1;
       }
     }
+    return count;
+  }
+
+  function findPath(grid, start, end) {
+    const size = grid.length;
+    const prev = new Map();
+    const visited = new Set([keyOf(start[0], start[1])]);
+    const queue = [start];
+    const dirs = [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ];
+    let head = 0;
+    let found = false;
+
+    while (head < queue.length) {
+      const current = queue[head];
+      head += 1;
+      if (current[0] === end[0] && current[1] === end[1]) {
+        found = true;
+        break;
+      }
+      for (let i = 0; i < dirs.length; i += 1) {
+        const nr = current[0] + dirs[i][0];
+        const nc = current[1] + dirs[i][1];
+        const key = keyOf(nr, nc);
+        if (
+          nr >= 0 &&
+          nr < size &&
+          nc >= 0 &&
+          nc < size &&
+          grid[nr][nc] === 0 &&
+          !visited.has(key)
+        ) {
+          visited.add(key);
+          prev.set(key, current);
+          queue.push([nr, nc]);
+        }
+      }
+    }
+
+    if (!found) return [];
+
+    const path = [];
+    let cursor = end;
+    while (cursor) {
+      path.push(cursor);
+      if (cursor[0] === start[0] && cursor[1] === start[1]) break;
+      cursor = prev.get(keyOf(cursor[0], cursor[1]));
+    }
+    path.reverse();
+    return path;
+  }
+
+  function makeUnsolvable(grid, start, end) {
+    const path = findPath(grid, start, end);
+    const candidates = [];
+    for (let i = 1; i < path.length - 1; i += 1) {
+      const cell = path[i];
+      if (!isAdjacent(cell, start) && !isAdjacent(cell, end)) {
+        candidates.push(cell);
+      }
+    }
+    if (!candidates.length) {
+      for (let i = 1; i < path.length - 1; i += 1) {
+        if (!isAdjacent(path[i], end)) {
+          candidates.push(path[i]);
+        }
+      }
+    }
+    if (!candidates.length) {
+      throw new Error("미로 생성 로직 오류 발생!");
+    }
+    const cut = candidates[Math.floor(Math.random() * candidates.length)];
+    grid[cut[0]][cut[1]] = 1;
     return grid;
   }
 
@@ -274,10 +354,13 @@
       const generated = generatePerfectMaze(MAZE_CELLS);
       const grid = cloneGrid(generated.grid);
       if (!shouldBeSolvable) {
-        makeUnsolvable(grid, generated.end);
+        makeUnsolvable(grid, generated.start, generated.end);
       }
       const actual = isSolvable(grid, generated.start, generated.end);
       if (actual !== shouldBeSolvable) {
+        throw new Error("미로 생성 로직 오류 발생!");
+      }
+      if (!actual && openNeighborCount(grid, generated.end) < 1) {
         throw new Error("미로 생성 로직 오류 발생!");
       }
       return {
