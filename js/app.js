@@ -1823,7 +1823,6 @@
     if (els.companyGameButton) {
       els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
     }
-    document.getElementById("goRobotButton").addEventListener("click", () => showScreen("robots"));
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
 
     document.getElementById("signupRole").addEventListener("change", updateSignupIdentityField);
