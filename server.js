@@ -49,6 +49,42 @@ app.get("/api/bootstrap", async (req, res) => {
   }
 });
 
+app.post("/api/login", async (req, res) => {
+  const body = req.body || {};
+  const role = body.role === "company" ? "company" : "member";
+  const identity = text(body.identity, 80);
+  const phone = String(body.phone || "").replace(/\D/g, "");
+  if (!identity || !/^\d{6,15}$/.test(phone)) {
+    return res.status(400).json({ error: "invalid_login" });
+  }
+
+  try {
+    const result = await pool.query(
+      `SELECT * FROM users
+       WHERE role = $1
+         AND phone = $2
+         AND (
+           pi_id = $3
+           OR name = $3
+           OR LOWER(email) = LOWER($3)
+         )
+       LIMIT 1`,
+      [role, phone, identity]
+    );
+    const user = result.rows[0];
+    if (!user) {
+      return res.status(401).json({ error: "login_failed" });
+    }
+    const token = crypto.randomBytes(32).toString("hex");
+    await pool.query("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, user.id]);
+    const payload = await bootstrapPayload(user);
+    payload.token = token;
+    res.json(payload);
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
 app.post("/api/signup", async (req, res) => {
   const body = req.body || {};
   const role = body.role === "company" ? "company" : "member";

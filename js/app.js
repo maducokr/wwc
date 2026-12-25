@@ -388,17 +388,38 @@
   }
 
   function fillCountrySelect() {
-    const select = document.getElementById("signupCountryCode");
-    if (!select) return;
     const current = state.country || "KR";
-    select.innerHTML = "";
-    window.I18n.countries.forEach((country) => {
-      const option = document.createElement("option");
-      option.value = country.code;
-      option.textContent = country.dial + " " + country.name;
-      select.appendChild(option);
+    ["signupCountryCode", "loginCountryCode"].forEach((id) => {
+      const select = document.getElementById(id);
+      if (!select) return;
+      select.innerHTML = "";
+      window.I18n.countries.forEach((country) => {
+        const option = document.createElement("option");
+        option.value = country.code;
+        option.textContent = country.dial + " " + country.name;
+        select.appendChild(option);
+      });
+      select.value = current;
     });
-    select.value = current;
+  }
+
+  function setLoginRole(role) {
+    const nextRole = role === "company" ? "company" : "member";
+    const input = document.getElementById("loginRole");
+    if (input) input.value = nextRole;
+    document.querySelectorAll("#loginRolePick button").forEach((button) => {
+      button.classList.toggle("active", button.dataset.role === nextRole);
+    });
+  }
+
+  function identityMatches(user, identity) {
+    if (!user || !identity) return false;
+    const value = identity.trim();
+    const lower = value.toLowerCase();
+    return [user.piId, user.name, user.email].some((item) => {
+      const text = String(item || "").trim();
+      return text === value || text.toLowerCase() === lower;
+    });
   }
 
   function applyLanguage() {
@@ -761,6 +782,8 @@
   }
 
   function dbErrorText(error) {
+    if (error && error.code === "login_failed") return t("loginFailed");
+    if (error && error.code === "invalid_login") return t("loginFailed");
     if (error && error.code === "bad_password") return t("dbBadPassword");
     if (error && error.code === "already_paid") return t("prizeAlreadyPaid");
     if (error && error.code === "daily_exhausted") return t("dailyPrizeExhausted");
@@ -811,6 +834,7 @@
   }
 
   function showScreen(name) {
+    if (!state.user && name !== "login" && name !== "signup") name = "login";
     if (name !== "game" && name !== "company") stopSearch(false);
     document.querySelectorAll(".screen").forEach((screen) => {
       screen.classList.toggle("active", screen.id === "screen-" + name);
@@ -1701,8 +1725,9 @@
       state.robotPos = null;
       updateHeader();
       if (
-        document.getElementById("screen-game").classList.contains("active") ||
-        new URLSearchParams(window.location.search).get("game") === "1"
+        state.user &&
+        (document.getElementById("screen-game").classList.contains("active") ||
+          new URLSearchParams(window.location.search).get("game") === "1")
       ) {
         showScreen("game");
       }
@@ -1717,7 +1742,62 @@
     document.querySelectorAll(".menu-list button").forEach((button) => {
       button.addEventListener("click", () => showScreen(button.dataset.screen));
     });
-    document.getElementById("homeButton").addEventListener("click", () => showScreen("home"));
+    document.getElementById("homeButton").addEventListener("click", () => showScreen(state.user ? "home" : "login"));
+    document.querySelectorAll("#loginRolePick button").forEach((button) => {
+      button.addEventListener("click", () => setLoginRole(button.dataset.role));
+    });
+    document.getElementById("loginCountryCode").addEventListener("change", (event) => {
+      setCountryLanguage(event.currentTarget.value);
+    });
+    document.getElementById("loginRegistButton").addEventListener("click", () => showScreen("signup"));
+    document.getElementById("loginForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const identity = form.identity.value.trim();
+      const role = form.role.value === "company" ? "company" : "member";
+      const phone = form.phone.value.replace(/\D/g, "");
+      const country = window.I18n.countryByCode(form.countryCode.value);
+      const notice = document.getElementById("loginNotice");
+      if (!identity) {
+        notice.textContent = t("idOrMail");
+        return;
+      }
+      if (!/^\d{6,15}$/.test(phone)) {
+        notice.textContent = t("phoneInvalid");
+        return;
+      }
+      state.country = country.code;
+      state.lang = country.lang;
+      try {
+        if (state.dbMode) {
+          applyRemoteState(
+            await window.RoboApi.login({
+              role: role,
+              identity: identity,
+              phone: phone,
+            })
+          );
+        } else if (
+          state.user &&
+          state.user.role === role &&
+          String(state.user.phone || "").replace(/\D/g, "") === phone &&
+          identityMatches(state.user, identity)
+        ) {
+          state.user.country = country.code;
+          state.user.lang = country.lang;
+        } else {
+          notice.textContent = t("loginFailed");
+          return;
+        }
+        saveState();
+        applyLanguage();
+        notice.textContent = "";
+        updateHeader();
+        showScreen("home");
+      } catch (error) {
+        notice.textContent = dbErrorText(error);
+      }
+    });
     if (els.companyGameButton) {
       els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
     }
@@ -1805,6 +1885,7 @@
         renderWallets();
         renderPayWallets();
         updateHeader();
+        showScreen("home");
       } catch (error) {
         document.getElementById("signupNotice").textContent = dbErrorText(error);
       }
@@ -2003,6 +2084,9 @@
     applyLanguage();
     generateMazes();
     loadRates();
+    if (!state.user) showScreen("login");
+    else if (new URLSearchParams(window.location.search).get("game") === "1") showScreen("game");
+    else showScreen("home");
   }
 
   boot();

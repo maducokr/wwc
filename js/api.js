@@ -36,6 +36,9 @@
     signup: function (body) {
       return request("/api/signup", { method: "POST", body: JSON.stringify(body) });
     },
+    login: function (body) {
+      return request("/api/login", { method: "POST", body: JSON.stringify(body) });
+    },
     registerRobot: function (body) {
       return request("/api/robots", { method: "POST", body: JSON.stringify(body) });
     },

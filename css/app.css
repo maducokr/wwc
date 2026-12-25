@@ -186,39 +186,92 @@ img.maze-image {
   padding: 16px 16px 28px;
 }
 
+#screen-login,
 #screen-signup {
   padding: 4px 16px 8px;
 }
 
+#screen-login .card,
 #screen-signup .card {
   padding: 0;
 }
 
+#screen-login .card h1,
 #screen-signup .card h1 {
-  margin: 0 0 4px;
+  margin: 0 0 8px;
 }
 
+#screen-login .form,
 #screen-signup .form {
-  gap: 6px;
+  gap: 8px;
 }
 
+#screen-login .form label,
 #screen-signup .form label {
   gap: 2px;
 }
 
+#screen-login .form input,
+#screen-login .form select,
 #screen-signup .form input,
 #screen-signup .form select {
   padding: 8px 12px;
 }
 
+#screen-login .form .primary,
 #screen-signup .form .primary {
   margin-top: 2px;
   padding: 10px 14px;
 }
 
+#screen-login .notice,
 #screen-signup .notice {
   margin-top: 4px;
 }
+
+.role-pick {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.role-pick-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.role-pick-row button {
+  border: 0;
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+}
+
+.role-pick-row button.active {
+  background: var(--text);
+  color: #ffffff;
+}
+
+.login-regist {
+  display: block;
+  width: 100%;
+  margin-top: 16px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+  font-family: inherit;
+  text-align: center;
+  text-decoration: underline;
+}
+
 
 .screen.active {
   display: block;

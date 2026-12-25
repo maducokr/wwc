@@ -29,6 +29,7 @@
     <nav class="side-menu" id="sideMenu" aria-hidden="true">
       <h2 data-i18n="menu">메뉴</h2>
       <div class="menu-list">
+        <button type="button" data-screen="login" data-i18n="login">로그인</button>
         <button type="button" data-screen="signup" data-i18n="signup">가입</button>
         <button type="button" data-screen="game" data-i18n="game">게임</button>
         <button type="button" data-screen="rank" data-i18n="rank">순위</button>
@@ -41,7 +42,7 @@
     </nav>
 
     <main class="app-shell">
-      <section class="screen active" id="screen-home">
+      <section class="screen" id="screen-home">
         <div class="section-head home-marquee-head">
           <h2 data-i18n="marqueeTitle">미로탐색로봇 선택</h2>
         </div>
@@ -66,6 +67,36 @@
 
         <div class="toolbar">
           <button class="primary" id="goRobotButton" type="button" data-i18n="viewAds">로봇 광고 보기</button>
+        </div>
+      </section>
+
+      <section class="screen active" id="screen-login">
+        <div class="card">
+          <h1 data-i18n="loginTitle">로그인</h1>
+          <form class="form" id="loginForm">
+            <div class="role-pick">
+              <span data-i18n="role">회원 유형</span>
+              <div class="role-pick-row" id="loginRolePick">
+                <button type="button" class="active" data-role="member" data-i18n="roleMemberShort">회원</button>
+                <button type="button" data-role="company" data-i18n="roleCompanyShort">로봇기업</button>
+              </div>
+              <input type="hidden" name="role" id="loginRole" value="member" />
+            </div>
+            <label>
+              <span data-i18n="idOrMail">ID or mail Address</span>
+              <input name="identity" id="loginIdentityInput" required maxlength="80" data-i18n-placeholder="idOrMail" placeholder="ID or mail Address" />
+            </label>
+            <label>
+              <span data-i18n="phoneShort">폰번</span>
+              <div class="phone-row">
+                <select name="countryCode" id="loginCountryCode" data-i18n-aria="countryCode" aria-label="국가번호"></select>
+                <input name="phone" id="loginPhone" type="tel" inputmode="numeric" required maxlength="15" data-i18n-placeholder="phonePlaceholder" placeholder="숫자만 입력" />
+              </div>
+            </label>
+            <button class="primary" type="submit" data-i18n="loginSubmit">로그인</button>
+          </form>
+          <p class="notice" id="loginNotice"></p>
+          <button class="login-regist" id="loginRegistButton" type="button">regist</button>
         </div>
       </section>
 
