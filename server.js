@@ -52,7 +52,7 @@ app.get("/api/bootstrap", async (req, res) => {
 app.post("/api/signup", async (req, res) => {
   const body = req.body || {};
   const role = body.role === "company" ? "company" : "member";
-  const name = text(body.name, 40);
+  const name = text(body.name, role === "company" ? 24 : 80);
   const email = text(body.email, 120).toLowerCase();
   const password = String(body.password || "");
   const phone = String(body.phone || "").replace(/\D/g, "");

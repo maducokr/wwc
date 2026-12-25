@@ -361,9 +361,9 @@
     const input = document.getElementById("signupIdentityInput");
     if (!role || !text || !input) return;
     const isCompany = role.value === "company";
-    text.textContent = isCompany ? t("companyName") : t("piId");
-    input.placeholder = isCompany ? t("companyPlaceholder") : t("piId");
-    input.maxLength = isCompany ? 24 : 40;
+    text.textContent = isCompany ? t("companyName") : t("piIdOrMail");
+    input.placeholder = isCompany ? t("companyPlaceholder") : t("piIdOrMail");
+    input.maxLength = isCompany ? 24 : 80;
     const walletInput = document.querySelector('#signupForm input[name="walletAddress"]');
     const homepageLabel = document.getElementById("signupHomepageLabel");
     const homepageInput = document.getElementById("signupHomepageInput");

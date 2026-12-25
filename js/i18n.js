@@ -72,6 +72,7 @@
       roleMember: "일반 회원 · 상금 도전",
       roleCompany: "로봇 회사 · 월 구독 광고",
       piId: "Pi ID",
+      piIdOrMail: "Pi ID or mail address",
       companyName: "회사명",
       companyPlaceholder: "로봇 제조회사명",
       email: "이메일",
