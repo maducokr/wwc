@@ -808,6 +808,7 @@
     if (error && error.code === "login_failed") return t("loginFailed");
     if (error && error.code === "invalid_login") return t("loginFailed");
     if (error && error.code === "bad_password") return t("dbBadPassword");
+    if (error && error.code === "privacy_required") return t("privacyRequired");
     if (error && error.code === "already_paid") return t("prizeAlreadyPaid");
     if (error && error.code === "daily_exhausted") return t("dailyPrizeExhausted");
     if (error && error.code === "supply_exhausted") return t("wwcSupplyExhausted");
@@ -1873,6 +1874,11 @@
         document.getElementById("signupNotice").textContent = t("phoneInvalid");
         return;
       }
+      const privacyConsent = document.getElementById("signupPrivacyConsent");
+      if (!privacyConsent || !privacyConsent.checked) {
+        document.getElementById("signupNotice").textContent = t("privacyRequired");
+        return;
+      }
       state.country = country.code;
       state.lang = country.lang;
       const homepage = isCompany && form.homepage ? form.homepage.value.trim() : "";
@@ -1911,6 +1917,7 @@
               country: country.code,
               dial: country.dial,
               lang: country.lang,
+              privacyConsent: true,
             })
           );
         } else {
@@ -2141,7 +2148,8 @@
     applyLanguage();
     generateMazes();
     loadRates();
-    if (!state.user) showScreen("login");
+    if (new URLSearchParams(window.location.search).get("signup") === "1") showScreen("signup");
+    else if (!state.user) showScreen("login");
     else if (new URLSearchParams(window.location.search).get("game") === "1") showScreen("game");
     else showScreen("home");
   }

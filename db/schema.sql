@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
   lang TEXT NOT NULL,
   wallet_address TEXT NOT NULL,
   homepage TEXT NOT NULL DEFAULT '',
+  privacy_consent BOOLEAN NOT NULL DEFAULT FALSE,
   coin TEXT NOT NULL,
   wallet_wwc NUMERIC(18, 4) NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

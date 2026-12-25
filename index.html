@@ -118,6 +118,13 @@
               </div>
             </label>
             <label><span data-i18n="wallet">내 지갑 주소</span><input name="walletAddress" required maxlength="80" data-i18n-placeholder="walletPlaceholderWwc" placeholder="WWC 상금을 받을 지갑 주소" /></label>
+            <label class="consent-row">
+              <input type="checkbox" id="signupPrivacyConsent" name="privacyConsent" />
+              <span>
+                <a href="privacy.html" target="_blank" rel="noopener" data-i18n="privacyConsentLink">개인정보 제공 동의서</a>
+                <span data-i18n="privacyConsentAgree">를 확인했으며 개인정보 제공에 동의합니다.</span>
+              </span>
+            </label>
             <button class="primary" type="submit" data-i18n="signupSubmit">가입하기</button>
           </form>
           <p class="notice" id="signupNotice"></p>

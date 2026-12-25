@@ -112,6 +112,9 @@ app.post("/api/signup", async (req, res) => {
   if (role === "company" && (!homepage || !kybId)) {
     return res.status(400).json({ error: "invalid_signup" });
   }
+  if (body.privacyConsent !== true) {
+    return res.status(400).json({ error: "privacy_required" });
+  }
 
   const client = await pool.connect();
   try {
@@ -130,7 +133,7 @@ app.post("/api/signup", async (req, res) => {
       const updated = await client.query(
         `UPDATE users
          SET role = $2, pi_id = $3, name = $4, phone = $5, country = $6, dial = $7,
-             lang = $8, wallet_address = $9, coin = $10, homepage = $11
+             lang = $8, wallet_address = $9, coin = $10, homepage = $11, privacy_consent = TRUE
          WHERE id = $1
          RETURNING *`,
         [
@@ -151,8 +154,8 @@ app.post("/api/signup", async (req, res) => {
     } else {
       const inserted = await client.query(
         `INSERT INTO users (
-           id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin, homepage
-         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+           id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin, homepage, privacy_consent
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, TRUE)
          RETURNING *`,
         [
           crypto.randomUUID(),
@@ -418,6 +421,9 @@ app.get(["/", "/index.html"], (_req, res) => {
 app.get("/company.html", (_req, res) => {
   res.sendFile(path.join(ROOT, "company.html"));
 });
+app.get("/privacy.html", (_req, res) => {
+  res.sendFile(path.join(ROOT, "privacy.html"));
+});
 
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) {
@@ -443,6 +449,7 @@ async function start() {
   await pool.query("ALTER TABLE companies ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE robots ADD COLUMN IF NOT EXISTS promo_images TEXT NOT NULL DEFAULT '[]'");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_consent BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query(`
     UPDATE companies SET homepage = 'company.html?id=' || id
     WHERE custom = FALSE AND (homepage IS NULL OR homepage = '')

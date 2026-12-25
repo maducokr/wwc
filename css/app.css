@@ -229,6 +229,55 @@ img.maze-image {
   margin-top: 4px;
 }
 
+#screen-signup .consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+#screen-signup .consent-row input {
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  padding: 0;
+  flex: 0 0 auto;
+  accent-color: #111111;
+}
+
+#screen-signup .consent-row a {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.privacy-page .privacy-card {
+  padding: 8px 0 20px;
+}
+
+.privacy-page .privacy-card h1,
+.privacy-page .privacy-card h2 {
+  text-align: center;
+}
+
+.privacy-page .privacy-card h2 {
+  margin: 18px 0 8px;
+  font-size: 16px;
+}
+
+.privacy-page .privacy-card ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.privacy-page .privacy-back {
+  display: block;
+  margin-top: 18px;
+  text-align: center;
+  text-decoration: none;
+}
+
 .role-pick {
   display: grid;
   gap: 6px;
