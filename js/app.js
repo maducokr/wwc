@@ -118,7 +118,6 @@
     typeFilter: document.getElementById("typeFilter"),
     homeRobotMarquee: document.getElementById("homeRobotMarquee"),
     robotsRobotMarquee: document.getElementById("robotsRobotMarquee"),
-    marqueeSpeedRow: document.getElementById("marqueeSpeedRow"),
     homeRobotNotice: document.getElementById("homeRobotNotice"),
     robotSelectNotice: document.getElementById("robotSelectNotice"),
     homeRankBoard: document.getElementById("homeRankBoard"),
@@ -940,17 +939,92 @@
     return slow + ((clampSpeed(speed) - 1) / 99) * (fast - slow);
   }
 
-  function marqueeSecondsPerRobot() {
-    return speedLerp(3.6, 1.6, state.marqueeSpeed);
-  }
+  const MARQUEE_FAST_SECONDS = 1.6;
 
-  function bindMarqueePause(container) {
-    const pause = () => container.classList.add("paused");
-    const resume = () => container.classList.remove("paused");
-    container.addEventListener("pointerdown", pause);
-    container.addEventListener("pointerup", () => window.setTimeout(resume, 700));
-    container.addEventListener("pointercancel", resume);
-    container.addEventListener("pointerleave", resume);
+  function bindMarqueeMotion(container) {
+    if (container.dataset.motionBound) return;
+    container.dataset.motionBound = "true";
+    container.dataset.dragged = "0";
+    let offset = 0;
+    let tracking = false;
+    let axis = "";
+    let moved = 0;
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastFrame = 0;
+
+    function loopWidth() {
+      const track = container.querySelector(".robot-marquee-track");
+      return track ? track.scrollWidth / 2 : 0;
+    }
+
+    function cardCount() {
+      const group = container.querySelector(".robot-marquee-group");
+      return group ? group.children.length : 0;
+    }
+
+    function apply() {
+      const width = loopWidth();
+      const track = container.querySelector(".robot-marquee-track");
+      if (!track || width <= 0) return;
+      offset = ((offset % width) + width) % width;
+      track.style.transform = "translateX(" + -offset + "px)";
+    }
+
+    function frame(now) {
+      if (!lastFrame) lastFrame = now;
+      const dt = Math.min(0.05, (now - lastFrame) / 1000);
+      lastFrame = now;
+      const width = loopWidth();
+      if (!tracking && width > 0) {
+        const seconds = Math.max(8, cardCount() * MARQUEE_FAST_SECONDS);
+        offset += (width / seconds) * dt;
+        apply();
+      }
+      window.requestAnimationFrame(frame);
+    }
+
+    container.addEventListener("pointerdown", (event) => {
+      if (event.pointerType === "mouse" && event.button) return;
+      tracking = true;
+      axis = "";
+      moved = 0;
+      container.dataset.dragged = "0";
+      container.classList.remove("dragging");
+      startX = lastX = event.clientX;
+      startY = event.clientY;
+    });
+
+    window.addEventListener("pointermove", (event) => {
+      if (!tracking) return;
+      const totalX = event.clientX - startX;
+      const totalY = event.clientY - startY;
+      if (!axis && Math.hypot(totalX, totalY) >= 8) {
+        axis = Math.abs(totalX) > Math.abs(totalY) ? "x" : "y";
+      }
+      if (axis !== "x") {
+        lastX = event.clientX;
+        return;
+      }
+      const dx = event.clientX - lastX;
+      lastX = event.clientX;
+      moved += Math.abs(dx);
+      offset -= dx;
+      container.dataset.dragged = "1";
+      container.classList.add("dragging");
+      apply();
+      if (event.cancelable) event.preventDefault();
+    });
+
+    function stopTracking() {
+      tracking = false;
+      container.classList.remove("dragging");
+    }
+
+    window.addEventListener("pointerup", stopTracking);
+    window.addEventListener("pointercancel", stopTracking);
+    window.requestAnimationFrame(frame);
   }
 
   function createMarqueeCard(robot, decorative, allowHomepage) {
@@ -1004,13 +1078,22 @@
       clearTimer();
       timer = window.setTimeout(() => {
         timer = 0;
+        const marquee = button.closest(".robot-marquee");
+        if (marquee && marquee.dataset.dragged === "1") return;
         opened = true;
         openCompanyHomepage(robot);
       }, 3000);
     });
     button.addEventListener("pointerup", clearTimer);
     button.addEventListener("pointercancel", clearTimer);
+    button.addEventListener("pointerleave", clearTimer);
     button.addEventListener("click", (event) => {
+      const marquee = button.closest(".robot-marquee");
+      if (marquee && marquee.dataset.dragged === "1") {
+        marquee.dataset.dragged = "0";
+        event.preventDefault();
+        return;
+      }
       if (opened) {
         event.preventDefault();
         opened = false;
@@ -1027,8 +1110,6 @@
       container.innerHTML = '<p class="muted" style="padding:12px">' + t("noRobots") + "</p>";
       return;
     }
-    const duration = Math.max(8, robots.length * marqueeSecondsPerRobot());
-    container.style.setProperty("--marquee-duration", duration + "s");
     const track = document.createElement("div");
     track.className = "robot-marquee-track";
     [false, true].forEach((decorative) => {
@@ -1041,10 +1122,7 @@
       track.appendChild(group);
     });
     container.appendChild(track);
-    if (!container.dataset.pauseBound) {
-      bindMarqueePause(container);
-      container.dataset.pauseBound = "true";
-    }
+    bindMarqueeMotion(container);
   }
 
   function selectRobot(robot) {
@@ -1076,35 +1154,7 @@
     });
   }
 
-  function renderSpeedSlider(container, value, onInput) {
-    if (!container) return;
-    let slider = container.querySelector('input[type="range"]');
-    if (!slider) {
-      container.innerHTML =
-        '<label class="speed-slider">' +
-        '<span class="speed-end" data-speed-end="slow"></span>' +
-        '<input type="range" min="1" max="100" step="1" />' +
-        '<span class="speed-end" data-speed-end="fast"></span>' +
-        "</label>";
-      slider = container.querySelector('input[type="range"]');
-      slider.addEventListener("input", () => onInput(clampSpeed(slider.value)));
-    }
-    slider.value = String(clampSpeed(value));
-    slider.setAttribute("aria-label", t("speed"));
-    container.querySelector('[data-speed-end="slow"]').textContent = t("speedSlow");
-    container.querySelector('[data-speed-end="fast"]').textContent = t("speedFast");
-  }
-
-  function renderMarqueeSpeed() {
-    renderSpeedSlider(els.marqueeSpeedRow, state.marqueeSpeed, (speed) => {
-      state.marqueeSpeed = speed;
-      renderRobotMarquee(els.homeRobotMarquee, state.robots);
-      renderRobotMarquee(els.robotsRobotMarquee, filteredRobots());
-    });
-  }
-
   function renderRobots() {
-    renderMarqueeSpeed();
     renderRobotMarquee(els.robotsRobotMarquee, filteredRobots());
   }
 

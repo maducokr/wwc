@@ -529,11 +529,11 @@ img.maze-image {
 .robot-marquee-track {
   display: flex;
   width: max-content;
-  animation: robot-marquee-move var(--marquee-duration, 16s) linear infinite;
+  will-change: transform;
 }
 
-.robot-marquee.paused .robot-marquee-track {
-  animation-play-state: paused;
+.robot-marquee.dragging {
+  touch-action: none;
 }
 
 .robot-marquee-group {
@@ -634,33 +634,6 @@ img.maze-image {
   font-size: 12px;
 }
 
-.speed-row {
-  margin: 8px 0 4px;
-}
-
-.speed-slider {
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  align-items: center;
-  gap: 10px;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.speed-slider input[type="range"] {
-  width: 100%;
-  accent-color: var(--text);
-  height: 28px;
-}
-
-@keyframes robot-marquee-move {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
 
 .featured-card,
 .robot-card,
