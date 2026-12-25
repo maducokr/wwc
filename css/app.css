@@ -186,6 +186,40 @@ img.maze-image {
   padding: 16px 16px 28px;
 }
 
+#screen-signup {
+  padding: 4px 16px 8px;
+}
+
+#screen-signup .card {
+  padding: 0;
+}
+
+#screen-signup .card h1 {
+  margin: 0 0 4px;
+}
+
+#screen-signup .form {
+  gap: 6px;
+}
+
+#screen-signup .form label {
+  gap: 2px;
+}
+
+#screen-signup .form input,
+#screen-signup .form select {
+  padding: 8px 12px;
+}
+
+#screen-signup .form .primary {
+  margin-top: 2px;
+  padding: 10px 14px;
+}
+
+#screen-signup .notice {
+  margin-top: 4px;
+}
+
 .screen.active {
   display: block;
 }

@@ -72,7 +72,6 @@
       <section class="screen" id="screen-signup">
         <div class="card">
           <h1 data-i18n="signupTitle">가입</h1>
-          <p class="muted" data-i18n="signupDesc">일반 회원은 이름 대신 Pi ID로 가입합니다. 휴대폰 번호를 넣을 때 국가번호를 고르면 화면 언어가 그 나라에 맞게 바뀝니다.</p>
           <form class="form" id="signupForm">
             <label>
               <span data-i18n="role">회원 유형</span>
@@ -92,12 +91,6 @@
                 <select name="countryCode" id="signupCountryCode" data-i18n-aria="countryCode" aria-label="국가번호"></select>
                 <input name="phone" id="signupPhone" type="tel" inputmode="numeric" required maxlength="15" data-i18n-placeholder="phonePlaceholder" placeholder="숫자만 입력" />
               </div>
-            </label>
-            <label><span data-i18n="email">이메일</span><input name="email" type="email" required /></label>
-            <label><span data-i18n="password">비밀번호</span><input name="password" type="password" required minlength="4" /></label>
-            <label>
-              <span data-i18n="coin">사용 코인</span>
-              <p class="coin-fixed" id="signupCoinNote" data-i18n="signupCoinMember">일반 회원 상금은 앱 코인 WWC로 받습니다. WWC는 $1에서 시작하며 가격이 상승할 수 있습니다.</p>
             </label>
             <label><span data-i18n="wallet">내 지갑 주소</span><input name="walletAddress" required maxlength="80" data-i18n-placeholder="walletPlaceholderWwc" placeholder="WWC 상금을 받을 지갑 주소" /></label>
             <button class="primary" type="submit" data-i18n="signupSubmit">가입하기</button>

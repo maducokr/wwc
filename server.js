@@ -58,7 +58,10 @@ app.post("/api/signup", async (req, res) => {
   const phone = String(body.phone || "").replace(/\D/g, "");
   const walletAddress = text(body.walletAddress, 80);
   const homepage = role === "company" ? text(body.homepage, 120) : "";
-  if (!name || !email || password.length < 4 || !/^\d{6,15}$/.test(phone) || !walletAddress) {
+  if (!name || !/^\d{6,15}$/.test(phone) || !walletAddress) {
+    return res.status(400).json({ error: "invalid_signup" });
+  }
+  if (email && password.length < 4) {
     return res.status(400).json({ error: "invalid_signup" });
   }
   if (role === "company" && !homepage) {
@@ -68,10 +71,14 @@ app.post("/api/signup", async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const existing = await client.query("SELECT * FROM users WHERE email = $1", [email]);
+    const existing = email
+      ? await client.query("SELECT * FROM users WHERE email = $1", [email])
+      : role === "company"
+        ? await client.query("SELECT * FROM users WHERE role = 'company' AND name = $1", [name])
+        : await client.query("SELECT * FROM users WHERE role = 'member' AND pi_id = $1", [name]);
     let user;
     if (existing.rows[0]) {
-      if (!verifyPassword(password, existing.rows[0].password_hash)) {
+      if (password && !verifyPassword(password, existing.rows[0].password_hash)) {
         await client.query("ROLLBACK");
         return res.status(401).json({ error: "bad_password" });
       }
@@ -107,8 +114,8 @@ app.post("/api/signup", async (req, res) => {
           role,
           role === "company" ? "" : name,
           name,
-          email,
-          hashPassword(password),
+          email || role + "." + phone + "@signup.local",
+          hashPassword(password || crypto.randomBytes(12).toString("hex")),
           phone,
           text(body.country, 8) || "KR",
           text(body.dial, 8) || "+82",

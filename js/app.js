@@ -364,15 +364,9 @@
     text.textContent = isCompany ? t("companyName") : t("piId");
     input.placeholder = isCompany ? t("companyPlaceholder") : t("piId");
     input.maxLength = isCompany ? 24 : 40;
-    const coinNote = document.getElementById("signupCoinNote");
     const walletInput = document.querySelector('#signupForm input[name="walletAddress"]');
     const homepageLabel = document.getElementById("signupHomepageLabel");
     const homepageInput = document.getElementById("signupHomepageInput");
-    if (coinNote) {
-      coinNote.textContent = isCompany
-        ? t("signupCoinCompany")
-        : t("signupCoinMember", { price: priceNumber(wwcPriceUsd()) });
-    }
     if (walletInput) {
       walletInput.placeholder = isCompany ? t("walletPlaceholderPi") : t("walletPlaceholderWwc");
     }
@@ -1745,7 +1739,7 @@
       const user = {
         name: identity,
         piId: isCompany ? "" : identity,
-        email: form.email.value.trim(),
+        email: "",
         role: form.role.value,
         coin: signupCoin(),
         walletAddress: form.walletAddress.value.trim(),
@@ -1760,8 +1754,6 @@
           applyRemoteState(
             await window.RoboApi.signup({
               name: identity,
-              email: user.email,
-              password: form.password.value,
               phone: phone,
               role: user.role,
               walletAddress: user.walletAddress,
