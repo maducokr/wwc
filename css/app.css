@@ -894,7 +894,28 @@ html[dir="rtl"] .help-list {
   padding: 12px;
 }
 
-.robot-image-preview img,
+.robot-image-preview-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.robot-image-preview-list img {
+  width: min(28vw, 88px);
+  height: min(28vw, 88px);
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 12px;
+}
+
+#screen-game .ad-banner img {
+  width: min(100%, 280px);
+  height: 120px;
+  object-fit: contain;
+  background: #f4f4f5;
+}
+
 .robot-image,
 .robot-token img {
   width: min(72vw, 240px);

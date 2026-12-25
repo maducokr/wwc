@@ -29,7 +29,7 @@ const pool = createPool();
 const app = express();
 let rates = { usdKrw: FALLBACK_USD_KRW, fetchedAt: 0 };
 
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "8mb" }));
 
 app.get("/api/health", async (_req, res) => {
   try {
@@ -204,7 +204,8 @@ app.post("/api/robots", async (req, res) => {
   const model = text(body.name, 24);
   const type = text(body.type, 20) || "human";
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : "#1f6feb";
-  const imageUrl = String(body.imageUrl || "");
+  const promoImages = promoImagesFromBody(body);
+  const imageUrl = promoImages[0] || "";
   const homepage = text(body.homepage, 120);
   if (!companyName || !model || !imageUrl.startsWith("data:image/")) {
     return res.status(400).json({ error: "invalid_robot" });
@@ -232,6 +233,7 @@ app.post("/api/robots", async (req, res) => {
       companyId: company.id,
       color,
       imageUrl,
+      promoImages,
     });
     await client.query("COMMIT");
     const user = await userFromRequest(req);
@@ -440,6 +442,7 @@ async function start() {
   await pool.query(schema);
   await pool.query("ALTER TABLE companies ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
+  await pool.query("ALTER TABLE robots ADD COLUMN IF NOT EXISTS promo_images TEXT NOT NULL DEFAULT '[]'");
   await pool.query(`
     UPDATE companies SET homepage = 'company.html?id=' || id
     WHERE custom = FALSE AND (homepage IS NULL OR homepage = '')
@@ -492,17 +495,17 @@ async function placeRegisteredRobot(db, robot) {
   if (mock) {
     await db.query(
       `UPDATE robots
-       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, custom = TRUE
-       WHERE id = $6`,
-      [robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl, mock.id]
+       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, promo_images = $6, custom = TRUE
+       WHERE id = $7`,
+      [robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl, JSON.stringify(robot.promoImages || [robot.imageUrl]), mock.id]
     );
     return mock.id;
   }
   const robotId = "custom-" + Date.now();
   await db.query(
-    `INSERT INTO robots (id, name, type, company_id, color, image_url, custom)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE)`,
-    [robotId, robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl]
+    `INSERT INTO robots (id, name, type, company_id, color, image_url, promo_images, custom)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE)`,
+    [robotId, robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl, JSON.stringify(robot.promoImages || [robot.imageUrl])]
   );
   return robotId;
 }
@@ -516,9 +519,9 @@ async function migrateCustomRobotsIntoMockSlots(db) {
     if (!mock) break;
     await db.query(
       `UPDATE robots
-       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, custom = TRUE
-       WHERE id = $6`,
-      [robot.name, robot.type, robot.company_id, robot.color, robot.image_url, mock.id]
+       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, promo_images = $6, custom = TRUE
+       WHERE id = $7`,
+      [robot.name, robot.type, robot.company_id, robot.color, robot.image_url, robot.promo_images || "[]", mock.id]
     );
     await db.query("DELETE FROM robots WHERE id = $1", [robot.id]);
   }
@@ -531,7 +534,8 @@ async function bootstrapPayload(user) {
   const robots = (
     await pool.query(
       `SELECT robots.id, robots.name, robots.type, robots.company_id AS "companyId",
-              robots.color, robots.image_url AS "imageUrl", companies.name AS "companyName"
+              robots.color, robots.image_url AS "imageUrl", robots.promo_images AS "promoImages",
+              companies.name AS "companyName"
        FROM robots
        JOIN companies ON companies.id = robots.company_id
        ORDER BY
@@ -546,7 +550,16 @@ async function bootstrapPayload(user) {
          END,
          robots.created_at, robots.id`
     )
-  ).rows;
+  ).rows.map((robot) => ({
+    id: robot.id,
+    name: robot.name,
+    type: robot.type,
+    companyId: robot.companyId,
+    color: robot.color,
+    imageUrl: robot.imageUrl,
+    promoImages: parsePromoImages(robot.promoImages, robot.imageUrl),
+    companyName: robot.companyName,
+  }));
   const subscriptions = (
     await pool.query(
       `SELECT company_id AS "companyId", company, plan_id AS "planId", price_krw AS price, month, demo
@@ -728,6 +741,26 @@ function pad2(value) {
 
 function text(value, max) {
   return String(value || "").trim().slice(0, max);
+}
+
+function parsePromoImages(value, fallback) {
+  let list = [];
+  if (Array.isArray(value)) list = value;
+  else {
+    try {
+      const parsed = JSON.parse(value || "[]");
+      if (Array.isArray(parsed)) list = parsed;
+    } catch (error) {
+      list = [];
+    }
+  }
+  const images = list.map((item) => String(item || "")).filter((item) => item.startsWith("data:image/")).slice(0, 5);
+  if (!images.length && String(fallback || "").startsWith("data:image/")) images.push(String(fallback));
+  return images;
+}
+
+function promoImagesFromBody(body) {
+  return parsePromoImages(body && body.promoImages, body && body.imageUrl);
 }
 
 function sendError(res, error) {

@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS robots (
   company_id TEXT NOT NULL REFERENCES companies(id),
   color TEXT NOT NULL,
   image_url TEXT,
+  promo_images TEXT NOT NULL DEFAULT '[]',
   custom BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

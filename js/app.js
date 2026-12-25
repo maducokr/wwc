@@ -575,6 +575,33 @@
     return robot.imageUrl || svgUrl(robotSvg(robot));
   }
 
+  function promoImagesFor(robot) {
+    const uploaded = Array.isArray(robot && robot.promoImages)
+      ? robot.promoImages.filter((item) => String(item || "").indexOf("data:image/") === 0)
+      : [];
+    if (uploaded.length) return uploaded.slice(0, MAX_PROMO_IMAGES);
+    if (robot && robot.imageUrl) return [robot.imageUrl];
+    return [logoUrl(companyOf(robot || {}))];
+  }
+
+  function stopPromoRotation() {
+    if (promoTimer) {
+      window.clearInterval(promoTimer);
+      promoTimer = 0;
+    }
+  }
+
+  function startPromoRotation(robot) {
+    stopPromoRotation();
+    const images = promoImagesFor(robot);
+    if (images.length < 2) return;
+    promoTimer = window.setInterval(() => {
+      promoIndex = (promoIndex + 1) % images.length;
+      const img = els.gameAdBanner && els.gameAdBanner.querySelector("img");
+      if (img) img.src = images[promoIndex];
+    }, PROMO_ROTATE_MS);
+  }
+
   function isUnreplacedMockRobot(robot) {
     return MOCK_ROBOT_IDS.indexOf(robot.id) !== -1 && !robot.imageUrl;
   }
@@ -645,16 +672,29 @@
     return toRobotImageDataUrl(image);
   }
 
-  async function previewRobotImage(file) {
+  async function promoImagesFromFiles(fileList) {
+    const files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) throw new Error(t("pickGalleryImage"));
+    if (files.length > MAX_PROMO_IMAGES) throw new Error(t("tooManyImages"));
+    const images = [];
+    for (let i = 0; i < files.length; i += 1) {
+      images.push(await robotImageFromFile(files[i]));
+    }
+    return images;
+  }
+
+  async function previewRobotImage(fileList) {
     const preview = document.getElementById("robotImagePreview");
-    const previewImg = document.getElementById("robotImagePreviewImg");
-    if (!file) {
+    const previewList = document.getElementById("robotImagePreviewList");
+    if (!fileList || !fileList.length) {
       preview.hidden = true;
-      previewImg.removeAttribute("src");
+      previewList.innerHTML = "";
       return;
     }
-    const dataUrl = await robotImageFromFile(file);
-    previewImg.src = dataUrl;
+    const images = await promoImagesFromFiles(fileList);
+    previewList.innerHTML = images
+      .map((src) => '<img alt="' + t("previewAlt") + '" src="' + src + '" />')
+      .join("");
     preview.hidden = false;
   }
 
@@ -873,12 +913,15 @@
   }
 
   function renderBanner(target, robot) {
+    stopPromoRotation();
+    promoIndex = 0;
     const company = robot ? companyOf(robot) : state.companies[0];
+    const images = robot ? promoImagesFor(robot) : [logoUrl(company)];
     target.innerHTML =
       '<img class="company-logo" alt="' +
       t("logoAlt", { name: company.name }) +
       '" src="' +
-      logoUrl(company) +
+      images[0] +
       '" />';
   }
 
@@ -903,6 +946,10 @@
   }
 
   const MARQUEE_FAST_SECONDS = 1.6;
+  const PROMO_ROTATE_MS = 5000;
+  const MAX_PROMO_IMAGES = 5;
+  let promoTimer = 0;
+  let promoIndex = 0;
 
   function bindMarqueeMotion(container) {
     if (container.dataset.motionBound) return;
@@ -1335,6 +1382,7 @@
       searchRuntime.frame = 0;
     }
     state.searching = false;
+    stopPromoRotation();
     els.robotToken.classList.remove("searching");
     if (!keepTrail) {
       searchRuntime.view = null;
@@ -1382,6 +1430,7 @@
 
   function finishSearch(maze, step) {
     state.searching = false;
+    stopPromoRotation();
     els.robotToken.classList.remove("searching");
     state.robotPos = [step.r, step.c];
     placeRobot();
@@ -1465,6 +1514,7 @@
     placeRobot();
     drawSearchTrail();
     setSearchButton("running");
+    startPromoRotation(robot);
     setGameStatus(t("searching", { name: withSubject(robot.name) }), "");
     const steps = window.MazeEngine.buildSearchSteps(maze);
     updateSearchStats(1, 1, 0);
@@ -1896,9 +1946,9 @@
     });
 
     document.getElementById("robotImageInput").addEventListener("change", async (event) => {
-      const file = event.currentTarget.files && event.currentTarget.files[0];
+      const files = event.currentTarget.files;
       try {
-        await previewRobotImage(file);
+        await previewRobotImage(files);
         document.getElementById("registerNotice").textContent = "";
       } catch (error) {
         document.getElementById("robotImagePreview").hidden = true;
@@ -1911,7 +1961,8 @@
       const form = event.currentTarget;
       const notice = document.getElementById("registerNotice");
       try {
-        const imageUrl = await robotImageFromFile(form.image.files && form.image.files[0]);
+        const promoImages = await promoImagesFromFiles(form.image.files);
+        const imageUrl = promoImages[0];
         const companyName = form.company.value.trim();
         const robotName = form.name.value.trim();
         if (state.dbMode) {
@@ -1922,6 +1973,7 @@
               type: form.type.value,
               color: form.color.value,
               imageUrl: imageUrl,
+              promoImages: promoImages,
               homepage: form.homepage ? form.homepage.value.trim() : "",
             })
           );
@@ -1958,6 +2010,7 @@
           companyId: company.id,
           companyName: company.name,
           imageUrl: imageUrl,
+          promoImages: promoImages,
         });
         state.selectedRobotId = robot.id;
         if (!saveState()) {

@@ -189,11 +189,12 @@
             <label><span data-i18n="companyHomepage">홈페이지 주소</span><input name="homepage" maxlength="120" data-i18n-placeholder="companyHomepagePlaceholder" placeholder="https://회사홈페이지" /></label>
             <label><span data-i18n="robotModel">로봇모델명</span><input name="name" required maxlength="24" data-i18n-placeholder="robotModel" placeholder="로봇모델명" /></label>
             <label>
-              <span data-i18n="robotImage">로봇 이미지</span>
-              <input name="image" id="robotImageInput" type="file" accept="image/*" required />
+              <span data-i18n="robotImage">로봇 홍보 이미지</span>
+              <input name="image" id="robotImageInput" type="file" accept="image/*" multiple required />
             </label>
+            <p class="muted" data-i18n="robotImageHint">최대 5장까지 선택할 수 있습니다.</p>
             <div class="robot-image-preview" id="robotImagePreview" hidden>
-              <img id="robotImagePreviewImg" data-i18n-alt="previewAlt" alt="등록할 로봇 이미지 미리보기" />
+              <div class="robot-image-preview-list" id="robotImagePreviewList"></div>
               <p class="muted" data-i18n="previewNote">갤러리 이미지를 512 × 512 픽셀로 맞춘 미리보기입니다.</p>
             </div>
             <label>
