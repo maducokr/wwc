@@ -336,6 +336,10 @@
     return localeNumber(value) + " " + PRIZE_COIN + " ($" + localeNumber(usd) + ")";
   }
 
+  function wwcRankAmount(value) {
+    return localeNumber(value) + " " + PRIZE_COIN;
+  }
+
   function wwcRemainingSupply() {
     return roundMoney(Math.max(0, WWC_TOTAL_SUPPLY - (Number(state.wwcIssued) || 0)));
   }
@@ -1614,11 +1618,11 @@
     return (
       '<div class="rank-row"><b class="rank-place">' +
       row.rank +
-      "</b><div><strong>" +
+      "</b><strong>" +
       escapeHtml(memberLabel(row.memberId)) +
       "</strong><span>" +
-      t("rankPrize", { amount: wwcAmount(row.prize), wins: row.wins }) +
-      "</span></div></div>"
+      t("rankPrize", { amount: wwcRankAmount(row.prize) }) +
+      "</span></div>"
     );
   }
 
