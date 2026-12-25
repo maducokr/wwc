@@ -123,7 +123,6 @@
     robotSelectNotice: document.getElementById("robotSelectNotice"),
     homeRankBoard: document.getElementById("homeRankBoard"),
     rankBoard: document.getElementById("rankBoard"),
-    rankHourNote: document.getElementById("rankHourNote"),
     companyHomeTitle: document.getElementById("companyHomeTitle"),
     companyHomeAddress: document.getElementById("companyHomeAddress"),
     companyHomeFrame: document.getElementById("companyHomeFrame"),
@@ -852,7 +851,8 @@
     if (name === "robots") renderRobots();
     if (name === "subscribe") renderPayWallets();
     if (name === "wallet") renderWallets();
-    if (name === "rank" || name === "home") renderRankings();
+    if (name === "home") renderRankings();
+    if (name === "rank") refreshRankingsLive();
     window.scrollTo(0, 0);
   }
 
@@ -1573,45 +1573,32 @@
     }
   }
 
-  function hourlyRankings() {
-    const groups = {};
+  function topRankings() {
+    const members = {};
     state.successRecords.forEach((record) => {
-      const at = new Date(record.at);
-      if (Number.isNaN(at.getTime())) return;
-      const hour = hourKeyFromDate(at);
-      if (!groups[hour]) groups[hour] = {};
       const key = record.memberId || "guest";
-      if (!groups[hour][key]) {
-        groups[hour][key] = {
+      if (!members[key]) {
+        members[key] = {
           memberId: key,
           prize: 0,
           wins: 0,
-          robots: [],
           firstAt: record.at,
         };
       }
-      const row = groups[hour][key];
+      const row = members[key];
       row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
       row.wins += 1;
-      if (record.robotModel && row.robots.indexOf(record.robotModel) === -1) {
-        row.robots.push(record.robotModel);
-      }
-      if (record.at < row.firstAt) row.firstAt = record.at;
+      if (record.at && record.at < row.firstAt) row.firstAt = record.at;
     });
-    return Object.keys(groups)
-      .sort()
-      .reverse()
-      .map((hour) => {
-        const rows = Object.keys(groups[hour])
-          .map((key) => groups[hour][key])
-          .sort((a, b) => {
-            if (b.prize !== a.prize) return b.prize - a.prize;
-            if (b.wins !== a.wins) return b.wins - a.wins;
-            return a.firstAt < b.firstAt ? -1 : 1;
-          })
-          .map((row, index) => Object.assign({ rank: index + 1 }, row));
-        return { hour: hour, current: hour === currentHourKey(), rows: rows };
-      });
+    return Object.keys(members)
+      .map((key) => members[key])
+      .sort((a, b) => {
+        if (b.prize !== a.prize) return b.prize - a.prize;
+        if (b.wins !== a.wins) return b.wins - a.wins;
+        return a.firstAt < b.firstAt ? -1 : 1;
+      })
+      .slice(0, 10)
+      .map((row, index) => Object.assign({ rank: index + 1 }, row));
   }
 
   function rankingRowHtml(row) {
@@ -1626,38 +1613,21 @@
     );
   }
 
-  function rankingHourHtml(group) {
-    const rows = group.rows.length
-      ? group.rows.map(rankingRowHtml).join("")
+  function rankingListHtml(rows) {
+    return rows.length
+      ? rows.map(rankingRowHtml).join("")
       : '<p class="muted">' + t("rankEmpty") + "</p>";
-    return (
-      '<section class="rank-hour' +
-      (group.current ? " current" : "") +
-      '"><h3>' +
-      (group.current ? t("rankCurrent") + " · " : "") +
-      escapeHtml(hourRangeLabel(group.hour)) +
-      "</h3>" +
-      rows +
-      "</section>"
-    );
   }
 
   function renderRankings() {
-    const groups = hourlyRankings();
-    if (!groups.some((group) => group.current)) {
-      groups.unshift({ hour: currentHourKey(), current: true, rows: [] });
-    }
-    const current = groups.find((group) => group.current);
-    if (els.rankHourNote) {
-      els.rankHourNote.textContent = t("rankHourNote", { hour: hourRangeLabel(currentHourKey()) });
-    }
-    const homeGroups = current ? [current] : [{ hour: currentHourKey(), current: true, rows: [] }];
-    if (els.homeRankBoard) els.homeRankBoard.innerHTML = homeGroups.map(rankingHourHtml).join("");
-    if (els.rankBoard) {
-      els.rankBoard.innerHTML = groups.length
-        ? groups.map(rankingHourHtml).join("")
-        : rankingHourHtml({ hour: currentHourKey(), current: true, rows: [] });
-    }
+    const html = rankingListHtml(topRankings());
+    if (els.homeRankBoard) els.homeRankBoard.innerHTML = html;
+    if (els.rankBoard) els.rankBoard.innerHTML = html;
+  }
+
+  async function refreshRankingsLive() {
+    if (state.dbMode) await syncFromServer();
+    renderRankings();
   }
 
   async function awardPrize(maze) {
