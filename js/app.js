@@ -1594,12 +1594,7 @@
         renderRankings();
         const amount = payload.prize ? payload.prize.amount : 0;
         els.prizeResult.hidden = false;
-        els.prizeResult.innerHTML =
-          t("prizeSuccess", { amount: wwcAmount(amount) }) +
-          "<br />" +
-          t("receiveWallet", { address: currentUserWallet() }) +
-          "<br />" +
-          t("platformPayWallet", { address: PLATFORM_WALLETS.wwcPay });
+        els.prizeResult.textContent = t("prizeSuccess", { amount: localeNumber(amount) });
       } catch (error) {
         state.awardedThisRun = true;
         els.prizeResult.hidden = false;
@@ -1641,12 +1636,7 @@
     updateHeader();
     renderRankings();
     els.prizeResult.hidden = false;
-    els.prizeResult.innerHTML =
-      t("prizeSuccess", { amount: wwcAmount(amount) }) +
-      "<br />" +
-      t("receiveWallet", { address: currentUserWallet() }) +
-      "<br />" +
-      t("platformPayWallet", { address: PLATFORM_WALLETS.wwcPay });
+    els.prizeResult.textContent = t("prizeSuccess", { amount: localeNumber(amount) });
   }
 
   function generateMazes() {
