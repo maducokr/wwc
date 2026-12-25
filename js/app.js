@@ -885,11 +885,7 @@
       t("logoAlt", { name: company.name }) +
       '" src="' +
       logoUrl(company) +
-      '" />' +
-      '<p class="muted">' +
-      t("adSuffix", { name: company.name }) +
-      (robot ? " · " + typeLabel(robot.type) : "") +
-      "</p>";
+      '" />';
   }
 
   function renderHomeAds() {
@@ -1398,7 +1394,7 @@
     els.gameMazeImage.src = maze.imageUrl;
     if (robot) {
       els.gameIntro.hidden = false;
-      els.gameIntro.textContent = companyOf(robot).name + " " + robot.name;
+      els.gameIntro.textContent = typeLabel(robot.type) + " " + robot.name;
     } else {
       els.gameIntro.hidden = true;
       els.gameIntro.textContent = "";
