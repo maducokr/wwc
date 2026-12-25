@@ -726,14 +726,29 @@ html[dir="rtl"] .help-list {
   border-radius: 12px;
 }
 
+#screen-game {
+  padding: 6px 14px 12px;
+}
+
 .game-layout {
   display: grid;
-  gap: 12px;
+  gap: 4px;
+}
+
+#screen-game .ad-banner {
+  margin-bottom: 0;
+  padding: 6px 10px 4px;
+}
+
+#screen-game .ad-banner p {
+  margin: 4px 0 0;
+  line-height: 1.2;
 }
 
 .game-robot-name {
   margin: 0;
   text-align: center;
+  line-height: 1.2;
 }
 
 .game-stage {
