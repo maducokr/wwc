@@ -458,20 +458,20 @@
     const color = company.color || "#1f6feb";
     return (
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 120">' +
-      '<rect width="360" height="120" rx="18" fill="#0f151b"/>' +
+      '<rect width="360" height="120" rx="18" fill="#f4f4f5"/>' +
       '<rect x="16" y="18" width="84" height="84" rx="20" fill="' +
       color +
       '"/>' +
-      '<circle cx="58" cy="60" r="22" fill="#f4f7fa"/>' +
+      '<circle cx="58" cy="60" r="22" fill="#ffffff"/>' +
       '<text x="58" y="67" text-anchor="middle" font-size="22" font-family="Arial" font-weight="700" fill="' +
       color +
       '">' +
       company.short.slice(0, 1) +
       "</text>" +
-      '<text x="118" y="54" font-size="28" font-family="Arial" font-weight="700" fill="#f4f7fa">' +
+      '<text x="118" y="54" font-size="28" font-family="Arial" font-weight="700" fill="#111111">' +
       company.short +
       "</text>" +
-      '<text x="118" y="84" font-size="18" font-family="Arial" fill="#c5d0da">' +
+      '<text x="118" y="84" font-size="18" font-family="Arial" fill="#8e8e93">' +
       company.name +
       "</text>" +
       "</svg>"
@@ -541,6 +541,15 @@
         '<rect x="48" y="68" width="24" height="6" rx="3" fill="#f4f7fa"/>' +
         '<rect x="42" y="88" width="12" height="12" rx="3" fill="#d0d7de"/>' +
         '<rect x="66" y="88" width="12" height="12" rx="3" fill="#d0d7de"/>' +
+        "</svg>"
+      );
+    }
+    if (type === "other") {
+      return (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">' +
+        '<rect x="28" y="28" width="64" height="64" rx="18" fill="' + color + '"/>' +
+        '<circle cx="60" cy="52" r="10" fill="#ffffff"/>' +
+        '<rect x="42" y="68" width="36" height="8" rx="4" fill="#ffffff"/>' +
         "</svg>"
       );
     }
@@ -615,7 +624,7 @@
     const side = Math.min(image.width, image.height);
     const sx = (image.width - side) / 2;
     const sy = (image.height - side) / 2;
-    ctx.fillStyle = "#10161c";
+    ctx.fillStyle = "#f4f4f5";
     ctx.fillRect(0, 0, size, size);
     ctx.drawImage(image, sx, sy, side, side, 0, 0, size, size);
     return canvas.toDataURL("image/jpeg", 0.88);
