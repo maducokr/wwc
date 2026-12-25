@@ -32,6 +32,7 @@
         <button type="button" data-screen="robots" data-i18n="robots">로봇선택</button>
         <button type="button" data-screen="subscribe" data-i18n="subscribe">구독료결제</button>
         <button type="button" data-screen="register" data-i18n="register">로봇등록</button>
+        <button type="button" data-screen="wallet" data-i18n="walletMenu">Wallet</button>
         <button type="button" data-screen="help" data-i18n="help">Help</button>
       </div>
     </nav>
@@ -52,7 +53,6 @@
             <div class="stat"><b id="statWallet">0</b><span data-i18n="statWallet">내 상금</span></div>
             <div class="stat"><b id="statRobot">없음</b><span data-i18n="statRobot">선택 로봇</span></div>
           </div>
-          <div class="wallet-panel" id="homeWalletPanel"></div>
         </div>
 
         <div class="section-head">
@@ -148,14 +148,13 @@
           <h1 data-i18n="robotsTitle">로봇선택</h1>
           <p class="muted" data-i18n="robotsDesc">
             인간형, 로봇개, 이동 무기, 드론 등 등록된 로봇이 오른쪽에서 왼쪽으로 이동합니다.
-            로봇을 보고 누르면 게임에 발탁됩니다. 제조사 로고가 크게 표시됩니다.
+            로봇을 보고 누르면 게임에 발탁됩니다.
           </p>
         </div>
         <div class="filter-row" id="typeFilter"></div>
         <div class="speed-row" id="marqueeSpeedRow"></div>
         <div class="robot-marquee" id="robotsRobotMarquee" data-i18n-aria="robotsMarqueeAria" aria-label="움직이는 등록 로봇"></div>
         <p class="notice" id="robotSelectNotice"></p>
-        <div class="robot-grid" id="robotGrid"></div>
       </section>
 
       <section class="screen" id="screen-subscribe">
@@ -183,7 +182,7 @@
       <section class="screen" id="screen-register">
         <div class="card">
           <h1 data-i18n="registerTitle">로봇등록</h1>
-          <p class="muted" data-i18n="registerDesc">월 구독료 30만원을 Pi로 낸 로봇 회사가 광고할 로봇을 등록합니다. 로봇 이미지는 휴대폰 갤러리에서 고르며, 512 × 512 픽셀로 맞춰 저장됩니다.</p>
+          <p class="muted" data-i18n="registerDesc">월 구독료 30만원을 Pi로 낸 로봇 회사가 광고할 로봇을 등록합니다. 로봇 이미지는 휴대폰 갤러리에서 고르며, 512 × 512 픽셀로 맞춰 저장됩니다. 업로드한 로봇 이미지와 자료는 모의 로봇선택 칸을 한 개씩 교체합니다.</p>
           <form class="form" id="registerForm">
             <label><span data-i18n="makerCompany">제조회사</span><input name="company" required maxlength="24" /></label>
             <label><span data-i18n="companyHomepage">홈페이지 주소</span><input name="homepage" maxlength="120" data-i18n-placeholder="companyHomepagePlaceholder" placeholder="https://회사홈페이지" /></label>
@@ -243,6 +242,14 @@
         <div class="rank-board" id="rankBoard"></div>
       </section>
 
+      <section class="screen" id="screen-wallet">
+        <div class="card">
+          <h1 data-i18n="walletMenu">Wallet</h1>
+          <p class="muted" data-i18n="walletDesc">내 지갑 주소와 플랫폼 수납·지급 지갑 주소를 확인합니다.</p>
+          <div class="wallet-panel" id="walletPanel"></div>
+        </div>
+      </section>
+
       <section class="screen" id="screen-help">
         <div class="card">
           <h1 data-i18n="help">Help</h1>
@@ -262,7 +269,7 @@
             <li data-i18n="help17">로봇이 미로를 찾아가는 과정은 화면에 모두 공개됩니다. 지나간 길, 막다른 길, 되돌아가는 길이 실시간으로 표시됩니다.</li>
             <li data-i18n="help15">미로 탈출에 성공하면 회원 ID, 상금, 로봇모델명이 기록되고 시간별 순위에 표시됩니다.</li>
             <li data-i18n="help16">회원, 로봇, 구독료, 상금, 순위는 Render PostgreSQL에 저장되며 HeidiSQL로 확인할 수 있습니다.</li>
-            <li data-i18n="help10">오른쪽 위 햄버거 버튼에서 가입, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Help로 이동합니다.</li>
+            <li data-i18n="help10">오른쪽 위 햄버거 버튼에서 가입, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Wallet, Help로 이동합니다.</li>
             <li data-i18n="help11">첫 화면은 한국어입니다. 가입 시 휴대폰 국가번호를 고르면 화면 언어가 그 나라에 맞게 바뀝니다.</li>
           </ol>
         </div>

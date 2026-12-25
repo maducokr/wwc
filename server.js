@@ -23,6 +23,7 @@ const DEFAULT_COMPANIES = [
   { id: "mecha", name: "메카워크스" },
   { id: "careo", name: "케어오" },
 ];
+const MOCK_ROBOT_IDS = ["h1", "d1", "w1", "s1", "m1", "c1"];
 
 const pool = createPool();
 const app = express();
@@ -173,12 +174,13 @@ app.post("/api/robots", async (req, res) => {
       await client.query("UPDATE companies SET homepage = $1 WHERE id = $2", [homepage, company.id]);
       company.homepage = homepage;
     }
-    const robotId = "custom-" + Date.now();
-    await client.query(
-      `INSERT INTO robots (id, name, type, company_id, color, image_url, custom)
-       VALUES ($1, $2, $3, $4, $5, $6, TRUE)`,
-      [robotId, model, type, company.id, color, imageUrl]
-    );
+    const robotId = await placeRegisteredRobot(client, {
+      name: model,
+      type,
+      companyId: company.id,
+      color,
+      imageUrl,
+    });
     await client.query("COMMIT");
     const user = await userFromRequest(req);
     const payload = await bootstrapPayload(user);
@@ -390,6 +392,7 @@ async function start() {
     UPDATE companies SET homepage = 'company.html?id=' || id
     WHERE custom = FALSE AND (homepage IS NULL OR homepage = '')
   `);
+  await migrateCustomRobotsIntoMockSlots(pool);
   await ensurePeriod(pool);
   app.listen(PORT, () => {
     console.log("roboad listening on " + PORT);
@@ -421,6 +424,54 @@ function loadEnvFile() {
     });
 }
 
+async function nextMockRobot(db) {
+  const result = await db.query(
+    `SELECT * FROM robots
+     WHERE custom = FALSE AND id = ANY($1::text[])
+     ORDER BY array_position($1::text[], id)
+     LIMIT 1`,
+    [MOCK_ROBOT_IDS]
+  );
+  return result.rows[0] || null;
+}
+
+async function placeRegisteredRobot(db, robot) {
+  const mock = await nextMockRobot(db);
+  if (mock) {
+    await db.query(
+      `UPDATE robots
+       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, custom = TRUE
+       WHERE id = $6`,
+      [robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl, mock.id]
+    );
+    return mock.id;
+  }
+  const robotId = "custom-" + Date.now();
+  await db.query(
+    `INSERT INTO robots (id, name, type, company_id, color, image_url, custom)
+     VALUES ($1, $2, $3, $4, $5, $6, TRUE)`,
+    [robotId, robot.name, robot.type, robot.companyId, robot.color, robot.imageUrl]
+  );
+  return robotId;
+}
+
+async function migrateCustomRobotsIntoMockSlots(db) {
+  const extras = (
+    await db.query(`SELECT * FROM robots WHERE id LIKE 'custom-%' ORDER BY created_at, id`)
+  ).rows;
+  for (const robot of extras) {
+    const mock = await nextMockRobot(db);
+    if (!mock) break;
+    await db.query(
+      `UPDATE robots
+       SET name = $1, type = $2, company_id = $3, color = $4, image_url = $5, custom = TRUE
+       WHERE id = $6`,
+      [robot.name, robot.type, robot.company_id, robot.color, robot.image_url, mock.id]
+    );
+    await db.query("DELETE FROM robots WHERE id = $1", [robot.id]);
+  }
+}
+
 async function bootstrapPayload(user) {
   await ensurePeriod(pool);
   const state = (await pool.query("SELECT * FROM platform_state WHERE id = 1")).rows[0];
@@ -431,7 +482,17 @@ async function bootstrapPayload(user) {
               robots.color, robots.image_url AS "imageUrl", companies.name AS "companyName"
        FROM robots
        JOIN companies ON companies.id = robots.company_id
-       ORDER BY robots.custom, robots.created_at, robots.id`
+       ORDER BY
+         CASE robots.id
+           WHEN 'h1' THEN 1
+           WHEN 'd1' THEN 2
+           WHEN 'w1' THEN 3
+           WHEN 's1' THEN 4
+           WHEN 'm1' THEN 5
+           WHEN 'c1' THEN 6
+           ELSE 100
+         END,
+         robots.created_at, robots.id`
     )
   ).rows;
   const subscriptions = (

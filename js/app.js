@@ -42,6 +42,7 @@
     { id: "m1", name: "메카 M1", type: "industrial", companyId: "mecha", color: "#16a34a" },
     { id: "c1", name: "케어 C1", type: "service", companyId: "careo", color: "#db2777" },
   ];
+  const MOCK_ROBOT_IDS = DEFAULT_ROBOTS.map((robot) => robot.id);
   const PLANS = [{ id: "monthly", price: MONTHLY_FEE_KRW }];
 
   const state = {
@@ -67,8 +68,8 @@
     successRecords: [],
     typeFilter: "all",
     awardedThisRun: false,
-    marqueeSpeed: "normal",
-    searchSpeed: "normal",
+    marqueeSpeed: 50,
+    searchSpeed: 50,
     searching: false,
     lang: "ko",
     country: "KR",
@@ -95,7 +96,6 @@
     menuButton: document.getElementById("menuButton"),
     sideMenu: document.getElementById("sideMenu"),
     menuBackdrop: document.getElementById("menuBackdrop"),
-    robotGrid: document.getElementById("robotGrid"),
     planGrid: document.getElementById("planGrid"),
     headerStatus: document.getElementById("headerStatus"),
     statRobot: document.getElementById("statRobot"),
@@ -114,7 +114,7 @@
     searchSpeedRow: document.getElementById("searchSpeedRow"),
     coinRow: document.getElementById("coinRow"),
     payWalletPanel: document.getElementById("payWalletPanel"),
-    homeWalletPanel: document.getElementById("homeWalletPanel"),
+    walletPanel: document.getElementById("walletPanel"),
     gameAdBanner: document.getElementById("gameAdBanner"),
     typeFilter: document.getElementById("typeFilter"),
     homeRobotMarquee: document.getElementById("homeRobotMarquee"),
@@ -563,6 +563,36 @@
     return robot.imageUrl || svgUrl(robotSvg(robot));
   }
 
+  function isUnreplacedMockRobot(robot) {
+    return MOCK_ROBOT_IDS.indexOf(robot.id) !== -1 && !robot.imageUrl;
+  }
+
+  function placeRegisteredRobot(robot) {
+    const index = state.robots.findIndex(isUnreplacedMockRobot);
+    if (index >= 0) {
+      robot.id = state.robots[index].id;
+      state.robots[index] = robot;
+      return robot;
+    }
+    state.robots.push(robot);
+    return robot;
+  }
+
+  function applyRegisteredRobots(registered) {
+    state.robots = DEFAULT_ROBOTS.map((robot) => Object.assign({}, robot));
+    registered.forEach((robot) => {
+      const copy = Object.assign({}, robot);
+      if (MOCK_ROBOT_IDS.indexOf(copy.id) !== -1 && copy.imageUrl) {
+        const index = state.robots.findIndex((item) => item.id === copy.id);
+        if (index >= 0) {
+          state.robots[index] = copy;
+          return;
+        }
+      }
+      placeRegisteredRobot(copy);
+    });
+  }
+
   function loadImageFile(file) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file);
@@ -667,7 +697,7 @@
         state.companies = COMPANIES.concat(saved.customCompanies);
       }
       if (Array.isArray(saved.customRobots) && saved.customRobots.length) {
-        state.robots = DEFAULT_ROBOTS.concat(saved.customRobots);
+        applyRegisteredRobots(saved.customRobots);
       }
       if (state.selectedRobotId && !state.robots.some((robot) => robot.id === state.selectedRobotId)) {
         state.selectedRobotId = null;
@@ -755,7 +785,7 @@
           lang: state.lang,
           country: state.country,
           customCompanies: state.companies.filter((company) => company.id.indexOf("custom-") === 0),
-          customRobots: state.robots.filter((robot) => robot.id.indexOf("custom-") === 0),
+          customRobots: state.robots.filter((robot) => robot.imageUrl || robot.id.indexOf("custom-") === 0),
         })
       );
       return true;
@@ -785,6 +815,7 @@
     if (name === "home") renderHomeAds();
     if (name === "robots") renderRobots();
     if (name === "subscribe") renderPayWallets();
+    if (name === "wallet") renderWallets();
     if (name === "rank" || name === "home") renderRankings();
     window.scrollTo(0, 0);
   }
@@ -826,8 +857,9 @@
       "</span></div>";
   }
 
-  function renderHomeWallets() {
-    els.homeWalletPanel.innerHTML =
+  function renderWallets() {
+    if (!els.walletPanel) return;
+    els.walletPanel.innerHTML =
       walletBox(t("walletMine"), currentUserWallet(), t("walletMineNote")) +
       walletBox(t("walletPlatformReceive") + " · Pi", PLATFORM_WALLETS.piReceive, t("walletPlatformReceiveNote")) +
       walletBox(t("walletPlatformPay") + " · WWC", PLATFORM_WALLETS.wwcPay, t("walletPlatformPayNote"));
@@ -858,7 +890,7 @@
 
   function renderHomeAds() {
     renderRobotMarquee(els.homeRobotMarquee, state.robots);
-    renderHomeWallets();
+    renderWallets();
     updateHeader();
   }
 
@@ -866,10 +898,18 @@
     return state.robots.filter((robot) => state.typeFilter === "all" || robot.type === state.typeFilter);
   }
 
+  function clampSpeed(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 50;
+    return Math.min(100, Math.max(1, Math.round(number)));
+  }
+
+  function speedLerp(slow, fast, speed) {
+    return slow + ((clampSpeed(speed) - 1) / 99) * (fast - slow);
+  }
+
   function marqueeSecondsPerRobot() {
-    if (state.marqueeSpeed === "slow") return 3.6;
-    if (state.marqueeSpeed === "fast") return 1.6;
-    return 2.4;
+    return speedLerp(3.6, 1.6, state.marqueeSpeed);
   }
 
   function bindMarqueePause(container) {
@@ -987,33 +1027,6 @@
     showScreen("game");
   }
 
-  function createRobotCard(robot) {
-    const company = companyOf(robot);
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "robot-card" + (robot.id === state.selectedRobotId ? " selected" : "");
-    button.innerHTML =
-      '<img class="company-logo" alt="' +
-      t("logoAlt", { name: company.name }) +
-      '" src="' +
-      logoUrl(company) +
-      '" />' +
-      '<img class="robot-image" alt="' +
-      robot.name +
-      '" src="' +
-      robotImageUrl(robot) +
-      '" />' +
-      "<div><strong>" +
-      robot.name +
-      '</strong><p class="muted">' +
-      company.name +
-      " · " +
-      typeLabel(robot.type) +
-      "</p></div>";
-    bindRobotCardPress(button, robot, false);
-    return button;
-  }
-
   function renderTypeFilter() {
     const types = ["all"].concat(Object.keys(TYPE_KEYS));
     els.typeFilter.innerHTML = "";
@@ -1031,36 +1044,36 @@
     });
   }
 
+  function renderSpeedSlider(container, value, onInput) {
+    if (!container) return;
+    let slider = container.querySelector('input[type="range"]');
+    if (!slider) {
+      container.innerHTML =
+        '<label class="speed-slider">' +
+        '<span class="speed-end" data-speed-end="slow"></span>' +
+        '<input type="range" min="1" max="100" step="1" />' +
+        '<span class="speed-end" data-speed-end="fast"></span>' +
+        "</label>";
+      slider = container.querySelector('input[type="range"]');
+      slider.addEventListener("input", () => onInput(clampSpeed(slider.value)));
+    }
+    slider.value = String(clampSpeed(value));
+    slider.setAttribute("aria-label", t("speed"));
+    container.querySelector('[data-speed-end="slow"]').textContent = t("speedSlow");
+    container.querySelector('[data-speed-end="fast"]').textContent = t("speedFast");
+  }
+
   function renderMarqueeSpeed() {
-    if (!els.marqueeSpeedRow) return;
-    const speeds = [
-      { id: "slow", label: t("speedSlow") },
-      { id: "normal", label: t("speedNormal") },
-      { id: "fast", label: t("speedFast") },
-    ];
-    els.marqueeSpeedRow.innerHTML = "";
-    speeds.forEach((speed) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = state.marqueeSpeed === speed.id ? "active" : "";
-      button.textContent = speed.label;
-      button.addEventListener("click", () => {
-        state.marqueeSpeed = speed.id;
-        renderMarqueeSpeed();
-        renderRobotMarquee(els.homeRobotMarquee, state.robots);
-        renderRobotMarquee(els.robotsRobotMarquee, filteredRobots());
-      });
-      els.marqueeSpeedRow.appendChild(button);
+    renderSpeedSlider(els.marqueeSpeedRow, state.marqueeSpeed, (speed) => {
+      state.marqueeSpeed = speed;
+      renderRobotMarquee(els.homeRobotMarquee, state.robots);
+      renderRobotMarquee(els.robotsRobotMarquee, filteredRobots());
     });
   }
 
   function renderRobots() {
     renderMarqueeSpeed();
     renderRobotMarquee(els.robotsRobotMarquee, filteredRobots());
-    els.robotGrid.innerHTML = "";
-    filteredRobots().forEach((robot) => {
-      els.robotGrid.appendChild(createRobotCard(robot));
-    });
   }
 
   function renderPlans() {
@@ -1110,9 +1123,7 @@
   };
 
   function searchDelay() {
-    if (state.searchSpeed === "slow") return 70;
-    if (state.searchSpeed === "fast") return 14;
-    return 32;
+    return Math.round(speedLerp(70, 14, state.searchSpeed));
   }
 
   function setGameStatus(text, tone) {
@@ -1202,23 +1213,8 @@
   }
 
   function renderSearchSpeed() {
-    if (!els.searchSpeedRow) return;
-    const speeds = [
-      { id: "slow", label: t("speedSlow") },
-      { id: "normal", label: t("speedNormal") },
-      { id: "fast", label: t("speedFast") },
-    ];
-    els.searchSpeedRow.innerHTML = "";
-    speeds.forEach((speed) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = state.searchSpeed === speed.id ? "active" : "";
-      button.textContent = speed.label;
-      button.addEventListener("click", () => {
-        state.searchSpeed = speed.id;
-        renderSearchSpeed();
-      });
-      els.searchSpeedRow.appendChild(button);
+    renderSpeedSlider(els.searchSpeedRow, state.searchSpeed, (speed) => {
+      state.searchSpeed = speed;
     });
   }
 
@@ -1848,7 +1844,7 @@
         document.getElementById("signupNotice").textContent = isCompany
           ? t("companySignupDone", { name: state.user.name, wallet: state.user.walletAddress })
           : t("memberSignupDone", { piId: state.user.piId, wallet: state.user.walletAddress });
-        renderHomeWallets();
+        renderWallets();
         renderPayWallets();
         updateHeader();
       } catch (error) {
@@ -1910,7 +1906,8 @@
         } else if (form.homepage && form.homepage.value.trim()) {
           company.homepage = form.homepage.value.trim();
         }
-        const robot = {
+        const previousRobots = state.robots.map((item) => Object.assign({}, item));
+        const robot = placeRegisteredRobot({
           id: "custom-" + Date.now(),
           name: robotName,
           color: form.color.value,
@@ -1918,11 +1915,10 @@
           companyId: company.id,
           companyName: company.name,
           imageUrl: imageUrl,
-        };
-        state.robots.push(robot);
+        });
         state.selectedRobotId = robot.id;
         if (!saveState()) {
-          state.robots = state.robots.filter((item) => item.id !== robot.id);
+          state.robots = previousRobots;
           if (createdCompany) {
             state.companies = state.companies.filter((item) => item.id !== company.id);
           }
@@ -1975,7 +1971,7 @@
         }
         saveState();
         renderPayWallets();
-        renderHomeWallets();
+        renderWallets();
         updateHeader();
         document.getElementById("payNotice").textContent = t("payDone", {
           plan: planName(plan),

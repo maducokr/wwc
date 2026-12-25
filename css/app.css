@@ -493,26 +493,22 @@ img.maze-image,
 }
 
 .speed-row {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
   margin: 8px 0 4px;
 }
 
-.speed-row button {
-  flex: 0 0 auto;
-  border: 1px solid var(--line);
-  background: var(--panel-2);
-  color: var(--text);
-  border-radius: 999px;
-  padding: 8px 12px;
+.speed-slider {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
-.speed-row button.active {
-  background: var(--gold);
-  color: #1a1403;
-  border-color: var(--gold);
-  font-weight: 700;
+.speed-slider input[type="range"] {
+  width: 100%;
+  accent-color: var(--gold);
+  height: 28px;
 }
 
 @keyframes robot-marquee-move {
@@ -967,7 +963,6 @@ html[dir="rtl"] .help-list {
 #planGrid,
 #payForm,
 #registerForm,
-#robotGrid,
 #robotsRobotMarquee {
   margin-top: 12px;
 }
