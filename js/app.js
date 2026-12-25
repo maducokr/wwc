@@ -1133,6 +1133,62 @@
     els.gameStatus.classList.toggle("near-exit", tone === "near");
     els.gameStatus.classList.toggle("search-fail", tone === "fail");
     els.gameStatus.classList.toggle("search-ok", tone === "ok");
+    fitGameMaze();
+  }
+
+  function setPrizeResult(message) {
+    if (!message) {
+      els.prizeResult.hidden = true;
+      els.prizeResult.textContent = "";
+    } else {
+      els.prizeResult.hidden = false;
+      els.prizeResult.textContent = message;
+    }
+    fitGameMaze();
+  }
+
+  function viewportHeight() {
+    return window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  }
+
+  function viewportWidth() {
+    return window.visualViewport ? window.visualViewport.width : window.innerWidth;
+  }
+
+  function fitGameMaze() {
+    const screen = document.getElementById("screen-game");
+    const stage = els.gameStage;
+    if (!screen || !stage || !screen.classList.contains("active")) return;
+    const layout = screen.querySelector(".game-layout");
+    if (!layout) return;
+
+    const layoutStyle = window.getComputedStyle(layout);
+    const gap = parseFloat(layoutStyle.rowGap || layoutStyle.gap) || 0;
+    const children = Array.prototype.filter.call(layout.children, (el) => {
+      const style = window.getComputedStyle(el);
+      return style.display !== "none" && style.visibility !== "hidden";
+    });
+    let others = 0;
+    children.forEach((el) => {
+      if (el !== stage) others += el.getBoundingClientRect().height;
+    });
+    const gaps = Math.max(0, children.length - 1) * gap;
+    const screenStyle = window.getComputedStyle(screen);
+    const padBottom = parseFloat(screenStyle.paddingBottom) || 0;
+    const shell = document.querySelector(".app-shell");
+    const shellPadBottom = shell ? parseFloat(window.getComputedStyle(shell).paddingBottom) || 0 : 0;
+    const layoutTop = layout.getBoundingClientRect().top;
+    const availableH =
+      viewportHeight() - layoutTop - others - gaps - padBottom - shellPadBottom - 2;
+    const maxWidth = Math.min(layout.clientWidth, viewportWidth() * 0.92);
+    const size = Math.max(120, Math.floor(Math.min(maxWidth, availableH)));
+    if (Math.abs((stage.clientWidth || 0) - size) < 1 && Math.abs((stage.clientHeight || 0) - size) < 1) {
+      return;
+    }
+    stage.style.width = size + "px";
+    stage.style.height = size + "px";
+    drawSearchTrail();
+    placeRobot();
   }
 
   function placeRobotAt(row, col) {
@@ -1296,7 +1352,7 @@
     drawSearchTrail();
     setGameStatus(t("searchFail"), "fail");
     setSearchButton("again");
-    els.prizeResult.hidden = true;
+    setPrizeResult("");
   }
 
   function playSearchStep(maze, steps, index, runId) {
@@ -1352,7 +1408,7 @@
     const runId = searchRuntime.runId;
     state.searching = true;
     state.robotPos = maze.start.slice();
-    els.prizeResult.hidden = true;
+    setPrizeResult("");
     searchRuntime.view = {
       visited: {},
       dead: {},
@@ -1377,8 +1433,12 @@
     const maze = selectedMaze();
     const robot = selectedRobot();
     state.awardedThisRun = false;
-    els.prizeResult.hidden = true;
+    setPrizeResult("");
     renderBanner(els.gameAdBanner, robot);
+    const logo = els.gameAdBanner.querySelector("img");
+    if (logo && !logo.complete) {
+      logo.addEventListener("load", fitGameMaze, { once: true });
+    }
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
       els.gameIntro.textContent = "";
@@ -1413,6 +1473,7 @@
     els.searchStats.textContent = t("searchIdle");
     setGameStatus("", "");
     setSearchButton("start");
+    window.requestAnimationFrame(fitGameMaze);
   }
 
   function escapeHtml(value) {
@@ -1570,8 +1631,7 @@
   async function awardPrize(maze) {
     if (!maze.solvable || state.awardedThisRun) return;
     if (state.user && state.user.role === "company") {
-      els.prizeResult.hidden = false;
-      els.prizeResult.textContent = t("companyNoPrize");
+      setPrizeResult(t("companyNoPrize"));
       return;
     }
     if (state.dbMode) {
@@ -1589,34 +1649,29 @@
         updateHeader();
         renderRankings();
         const amount = payload.prize ? payload.prize.amount : 0;
-        els.prizeResult.hidden = false;
-        els.prizeResult.textContent = t("prizeSuccess", { amount: localeNumber(amount) });
+        setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
       } catch (error) {
         state.awardedThisRun = true;
-        els.prizeResult.hidden = false;
-        els.prizeResult.textContent = dbErrorText(error);
+        setPrizeResult(dbErrorText(error));
       }
       return;
     }
     ensurePeriod();
     if (state.wonMazeIds.indexOf(maze.id) !== -1) {
-      els.prizeResult.hidden = false;
-      els.prizeResult.textContent = t("prizeAlreadyPaid");
+      setPrizeResult(t("prizeAlreadyPaid"));
       return;
     }
     const remainUsd = dailyPrizeRemainingUsd();
     const remain = dailyPrizeRemaining();
     if (remainUsd <= 0 || remain <= 0) {
       state.awardedThisRun = true;
-      els.prizeResult.hidden = false;
-      els.prizeResult.textContent = t("dailyPrizeExhausted");
+      setPrizeResult(t("dailyPrizeExhausted"));
       return;
     }
     const supplyRemain = wwcRemainingSupply();
     if (supplyRemain <= 0) {
       state.awardedThisRun = true;
-      els.prizeResult.hidden = false;
-      els.prizeResult.textContent = t("wwcSupplyExhausted");
+      setPrizeResult(t("wwcSupplyExhausted"));
       return;
     }
     const amount = roundMoney(Math.min(prizePerWin() || remain, remain, supplyRemain));
@@ -1631,8 +1686,7 @@
     saveState();
     updateHeader();
     renderRankings();
-    els.prizeResult.hidden = false;
-    els.prizeResult.textContent = t("prizeSuccess", { amount: localeNumber(amount) });
+    setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
   }
 
   function generateMazes() {
@@ -1884,12 +1938,18 @@
 
     document.getElementById("payForm").fromWallet.addEventListener("input", renderPayWallets);
 
-    window.addEventListener("resize", () => {
+    function onGameViewportChange() {
       if (document.getElementById("screen-game").classList.contains("active")) {
+        fitGameMaze();
         placeRobot();
         drawSearchTrail();
       }
-    });
+    }
+
+    window.addEventListener("resize", onGameViewportChange);
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", onGameViewportChange);
+    }
   }
 
   function loadRates() {
