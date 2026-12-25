@@ -13,7 +13,7 @@ services:
   - type: web
     name: wcc
     runtime: node
-    plan: free
+    plan: starter
     region: singapore
     buildCommand: npm install
     startCommand: npm start
