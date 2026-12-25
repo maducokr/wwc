@@ -306,24 +306,6 @@
     else state.subscriptions.push(entry);
   }
 
-  function prizeRuleText() {
-    return t("dailyPrizeDetail", {
-      total: krwAmount(monthlySubscriptionTotal()),
-      daily: wwcAmount(dailyPrizeBudget()),
-      paid: wwcAmount(dailyPrizePaid()),
-      remain: wwcAmount(dailyPrizeRemaining()),
-      perWin: wwcAmount(prizePerWin()),
-    });
-  }
-
-  function renderPrizeRules() {
-    const text = prizeRuleText();
-    ["subscribePrizeRule"].forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) el.textContent = text;
-    });
-  }
-
   function piAmount(value) {
     return localeNumber(value) + " " + SUBSCRIBE_COIN;
   }
@@ -863,7 +845,6 @@
     if (els.statDailyPrize) els.statDailyPrize.textContent = wwcAmount(dailyPrizeBudget());
     els.statWallet.textContent = wwcAmount(state.wallet);
     renderCoinRow();
-    renderPrizeRules();
   }
 
   function renderCoinRow() {
@@ -871,24 +852,7 @@
     els.coinRow.innerHTML =
       '<div class="coin-fixed"><strong>' +
       t("subscribePiOnly") +
-      "</strong><span>" +
-      t("monthlyFeeNote", { fee: krwAmount(MONTHLY_FEE_KRW), pi: piAmount(monthlyFeePi()) }) +
-      "<br />" +
-      t("rateNote", {
-        usdKrw: Number(state.usdKrw).toLocaleString(window.I18n.locale(), {
-          minimumFractionDigits: 2,
-          maximumFractionDigits: 2,
-        }),
-        piUsd: Number(state.piUsd).toLocaleString(window.I18n.locale(), {
-          minimumFractionDigits: 4,
-          maximumFractionDigits: 4,
-        }),
-      }) +
-      "<br />" +
-      t("wwcRate", { price: priceNumber(wwcPriceUsd()) }) +
-      "<br />" +
-      t("dailyPrizeRule") +
-      "</span></div>";
+      "</strong></div>";
   }
 
   function renderWallets() {
