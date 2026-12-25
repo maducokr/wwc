@@ -263,9 +263,6 @@ img.maze-image,
 .section-head h2 {
   margin: 0 0 8px;
   font-size: clamp(20px, 6vw, 26px);
-}
-
-.hero h1 {
   text-align: center;
 }
 
@@ -459,7 +456,9 @@ img.maze-image,
   margin-top: 0;
 }
 
-.home-marquee-head h2 {
+.home-marquee-head h2,
+.rank-hour h3,
+.side-menu h2 {
   text-align: center;
 }
 

@@ -22,6 +22,7 @@
     drone: "typeDrone",
     industrial: "typeIndustrial",
     service: "typeService",
+    other: "typeOther",
   };
   const PLAN_KEYS = {
     monthly: { name: "planMonthlyName", desc: "planMonthlyDesc" },
@@ -125,8 +126,6 @@
     homeRankBoard: document.getElementById("homeRankBoard"),
     rankBoard: document.getElementById("rankBoard"),
     rankHourNote: document.getElementById("rankHourNote"),
-    homeTopMembers: document.getElementById("homeTopMembers"),
-    rankTopMembers: document.getElementById("rankTopMembers"),
     companyHomeTitle: document.getElementById("companyHomeTitle"),
     companyHomeAddress: document.getElementById("companyHomeAddress"),
     companyHomeFrame: document.getElementById("companyHomeFrame"),
@@ -1555,47 +1554,7 @@
     );
   }
 
-  function topMembers() {
-    const rows = {};
-    state.successRecords.forEach((record) => {
-      const key = record.memberId || "guest";
-      if (!rows[key]) {
-        rows[key] = { memberId: key, prize: 0, wins: 0, robots: [], firstAt: record.at };
-      }
-      const row = rows[key];
-      row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
-      row.wins += 1;
-      if (record.robotModel && row.robots.indexOf(record.robotModel) === -1) row.robots.push(record.robotModel);
-      if (record.at < row.firstAt) row.firstAt = record.at;
-    });
-    return Object.keys(rows)
-      .map((key) => rows[key])
-      .sort((a, b) => {
-        if (b.prize !== a.prize) return b.prize - a.prize;
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        return a.firstAt < b.firstAt ? -1 : 1;
-      })
-      .slice(0, 10)
-      .map((row, index) => Object.assign({ rank: index + 1 }, row));
-  }
-
-  function topMemberHtml(row) {
-    return rankingRowHtml(row);
-  }
-
-  function topBoardHtml(rows, renderer) {
-    const body = rows.length ? rows.map(renderer).join("") : '<p class="muted">' + t("topEmpty") + "</p>";
-    return '<section class="rank-hour current">' + body + "</section>";
-  }
-
-  function renderTopBoards() {
-    const memberHtml = topBoardHtml(topMembers(), topMemberHtml);
-    if (els.homeTopMembers) els.homeTopMembers.innerHTML = memberHtml;
-    if (els.rankTopMembers) els.rankTopMembers.innerHTML = memberHtml;
-  }
-
   function renderRankings() {
-    renderTopBoards();
     const groups = hourlyRankings();
     if (!groups.some((group) => group.current)) {
       groups.unshift({ hour: currentHourKey(), current: true, rows: [] });
