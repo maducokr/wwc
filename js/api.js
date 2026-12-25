@@ -33,6 +33,9 @@
     bootstrap: function () {
       return request("/api/bootstrap");
     },
+    rankings: function () {
+      return request("/api/rankings");
+    },
     signup: function (body) {
       return request("/api/signup", { method: "POST", body: JSON.stringify(body) });
     },

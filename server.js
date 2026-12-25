@@ -49,6 +49,14 @@ app.get("/api/bootstrap", async (req, res) => {
   }
 });
 
+app.get("/api/rankings", async (_req, res) => {
+  try {
+    res.json({ db: true, successRecords: await readSuccessRecords() });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
 app.post("/api/login", async (req, res) => {
   const body = req.body || {};
   const role = body.role === "company" ? "company" : "member";
@@ -548,20 +556,7 @@ async function bootstrapPayload(user) {
       [currentMonthKey()]
     )
   ).rows;
-  const successRecords = (
-    await pool.query(
-      `SELECT id, member_id AS "memberId", prize, robot_model AS "robotModel", maze_id AS "mazeId", created_at AS at
-       FROM success_records
-       ORDER BY created_at ASC`
-    )
-  ).rows.map((row) => ({
-    id: row.id,
-    memberId: row.memberId,
-    prize: Number(row.prize),
-    robotModel: row.robotModel,
-    mazeId: Number(row.mazeId),
-    at: new Date(row.at).toISOString(),
-  }));
+  const successRecords = await readSuccessRecords();
   const wonMazeIds = user
     ? (await pool.query("SELECT maze_id FROM won_mazes WHERE user_id = $1", [user.id])).rows.map((row) => Number(row.maze_id))
     : [];
@@ -589,6 +584,23 @@ async function bootstrapPayload(user) {
     successRecords,
     wonMazeIds,
   };
+}
+
+async function readSuccessRecords() {
+  return (
+    await pool.query(
+      `SELECT id, member_id AS "memberId", prize, robot_model AS "robotModel", maze_id AS "mazeId", created_at AS at
+       FROM success_records
+       ORDER BY created_at ASC`
+    )
+  ).rows.map((row) => ({
+    id: row.id,
+    memberId: row.memberId,
+    prize: Number(row.prize),
+    robotModel: row.robotModel,
+    mazeId: Number(row.mazeId),
+    at: new Date(row.at).toISOString(),
+  }));
 }
 
 async function ensurePeriod(db) {

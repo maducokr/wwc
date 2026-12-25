@@ -1637,9 +1637,24 @@
     if (els.rankBoard) els.rankBoard.innerHTML = html;
   }
 
+  let rankingRequestId = 0;
+  let prizeWrite = Promise.resolve();
+
   async function refreshRankingsLive() {
-    if (state.dbMode) await syncFromServer();
-    renderRankings();
+    const requestId = ++rankingRequestId;
+    if (state.dbMode && window.RoboApi && window.RoboApi.rankings) {
+      try {
+        await prizeWrite.catch(() => {});
+        const payload = await window.RoboApi.rankings();
+        if (requestId !== rankingRequestId) return;
+        if (payload && Array.isArray(payload.successRecords)) {
+          state.successRecords = payload.successRecords;
+        }
+      } catch (error) {
+        console.warn(error);
+      }
+    }
+    if (requestId === rankingRequestId) renderRankings();
   }
 
   async function awardPrize(maze) {
@@ -1651,23 +1666,27 @@
     if (state.dbMode) {
       const robot = selectedRobot();
       if (!robot) return;
-      try {
-        const payload = await window.RoboApi.prize({
-          mazeId: maze.id,
-          robotId: robot.id,
-          solvable: maze.solvable,
-        });
-        state.awardedThisRun = true;
-        applyRemoteState(payload);
-        saveState();
-        updateHeader();
-        renderRankings();
-        const amount = payload.prize ? payload.prize.amount : 0;
-        setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
-      } catch (error) {
-        state.awardedThisRun = true;
-        setPrizeResult(dbErrorText(error));
-      }
+      const write = (async () => {
+        try {
+          const payload = await window.RoboApi.prize({
+            mazeId: maze.id,
+            robotId: robot.id,
+            solvable: maze.solvable,
+          });
+          state.awardedThisRun = true;
+          applyRemoteState(payload);
+          saveState();
+          updateHeader();
+          renderRankings();
+          const amount = payload.prize ? payload.prize.amount : 0;
+          setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
+        } catch (error) {
+          state.awardedThisRun = true;
+          setPrizeResult(dbErrorText(error));
+        }
+      })();
+      prizeWrite = write;
+      await write;
       return;
     }
     ensurePeriod();
