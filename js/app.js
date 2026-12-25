@@ -70,7 +70,6 @@
     typeFilter: "all",
     awardedThisRun: false,
     marqueeSpeed: 50,
-    searchSpeed: 50,
     searching: false,
     lang: "ko",
     country: "KR",
@@ -112,7 +111,6 @@
     mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
     startSearchButton: document.getElementById("startSearchButton"),
-    searchSpeedRow: document.getElementById("searchSpeedRow"),
     coinRow: document.getElementById("coinRow"),
     payWalletPanel: document.getElementById("payWalletPanel"),
     walletPanel: document.getElementById("walletPanel"),
@@ -1129,7 +1127,7 @@
   };
 
   function searchDelay() {
-    return Math.round(speedLerp(70, 14, state.searchSpeed));
+    return Math.round(speedLerp(70, 14, 50));
   }
 
   function setGameStatus(text, tone) {
@@ -1215,12 +1213,6 @@
       steps: stepCount,
       visited: visited,
       dead: deadEnds,
-    });
-  }
-
-  function renderSearchSpeed() {
-    renderSpeedSlider(els.searchSpeedRow, state.searchSpeed, (speed) => {
-      state.searchSpeed = speed;
     });
   }
 
@@ -1391,7 +1383,6 @@
     state.awardedThisRun = false;
     els.prizeResult.hidden = true;
     renderBanner(els.gameAdBanner, robot);
-    renderSearchSpeed();
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
       els.gameIntro.textContent = "";

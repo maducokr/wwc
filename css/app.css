@@ -776,28 +776,28 @@ html[dir="rtl"] .help-list {
 }
 
 #screen-game {
-  padding: 6px 14px 12px;
+  padding: 4px 14px 8px;
 }
 
 .game-layout {
   display: grid;
-  gap: 4px;
+  gap: 2px;
 }
 
 #screen-game .ad-banner {
   margin-bottom: 0;
-  padding: 4px 0 2px;
+  padding: 2px 0 0;
 }
 
 #screen-game .ad-banner p {
-  margin: 4px 0 0;
-  line-height: 1.2;
+  margin: 2px 0 0;
+  line-height: 1.15;
 }
 
 .game-robot-name {
   margin: 0;
   text-align: center;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .game-stage {
@@ -848,7 +848,7 @@ html[dir="rtl"] .help-list {
 
 .search-hud {
   display: grid;
-  gap: 8px;
+  gap: 2px;
 }
 
 .search-stats {
@@ -857,18 +857,19 @@ html[dir="rtl"] .help-list {
   color: var(--text);
   font-weight: 700;
   font-size: 13px;
+  line-height: 1.2;
 }
 
 .search-legend {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
 }
 
 .search-legend span {
-  padding: 4px 8px;
+  padding: 2px 8px;
   border-radius: 999px;
   font-size: 12px;
   background: var(--panel-2);
@@ -900,8 +901,12 @@ html[dir="rtl"] .help-list {
 
 .search-controls {
   display: grid;
-  gap: 10px;
+  gap: 4px;
   justify-items: center;
+}
+
+#screen-game .search-controls .primary {
+  padding: 10px 14px;
 }
 
 .search-controls .primary {
@@ -913,8 +918,10 @@ html[dir="rtl"] .help-list {
 }
 
 .status-line {
-  min-height: 24px;
+  min-height: 0;
+  margin: 0;
   text-align: center;
+  line-height: 1.2;
 }
 
 .status-line.near-exit {
@@ -938,7 +945,7 @@ html[dir="rtl"] .help-list {
   font-weight: 700;
   background: var(--panel-2);
   border-radius: 16px;
-  padding: 14px;
+  padding: 8px 10px;
 }
 
 .help-list {
