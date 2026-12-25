@@ -594,6 +594,74 @@ img.maze-image {
   outline-offset: 2px;
 }
 
+#screen-home {
+  padding: 4px 16px 8px;
+}
+
+#screen-home .home-marquee-head {
+  margin: 0;
+}
+
+#screen-home .home-marquee-head h2 {
+  margin: 0 0 2px;
+}
+
+#screen-home .robot-marquee {
+  margin: 0;
+  padding: 0 0 2px;
+}
+
+#screen-home .home-marquee .marquee-card {
+  width: min(36vw, 128px);
+}
+
+#screen-home .home-marquee .marquee-card .company-logo {
+  height: 20px;
+}
+
+#screen-home .home-marquee .marquee-card .robot-image {
+  padding: 8px;
+}
+
+#screen-home .notice {
+  margin-top: 2px;
+  min-height: 0;
+}
+
+#screen-home .hero {
+  padding: 2px 0 0;
+}
+
+#screen-home .eyebrow {
+  margin: 0 0 2px;
+}
+
+#screen-home .hero h1 {
+  margin: 0 0 4px;
+  font-size: 17px;
+}
+
+#screen-home .stats {
+  margin-top: 4px;
+  gap: 6px;
+}
+
+#screen-home .stat {
+  padding: 8px 6px;
+}
+
+#screen-home .stat span {
+  margin-top: 2px;
+}
+
+#screen-home .toolbar {
+  margin: 6px 0 0;
+}
+
+#screen-home .toolbar .primary {
+  padding: 10px 14px;
+}
+
 .home-marquee-head {
   margin-top: 0;
 }

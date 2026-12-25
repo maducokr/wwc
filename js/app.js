@@ -120,7 +120,6 @@
     robotsRobotMarquee: document.getElementById("robotsRobotMarquee"),
     homeRobotNotice: document.getElementById("homeRobotNotice"),
     robotSelectNotice: document.getElementById("robotSelectNotice"),
-    homeRankBoard: document.getElementById("homeRankBoard"),
     rankBoard: document.getElementById("rankBoard"),
     companyHomeTitle: document.getElementById("companyHomeTitle"),
     companyHomeAddress: document.getElementById("companyHomeAddress"),
@@ -1671,7 +1670,6 @@
 
   function renderRankings() {
     const html = rankingListHtml(topRankings());
-    if (els.homeRankBoard) els.homeRankBoard.innerHTML = html;
     if (els.rankBoard) els.rankBoard.innerHTML = html;
   }
 
