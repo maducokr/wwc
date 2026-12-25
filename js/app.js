@@ -126,9 +126,7 @@
     rankBoard: document.getElementById("rankBoard"),
     rankHourNote: document.getElementById("rankHourNote"),
     homeTopMembers: document.getElementById("homeTopMembers"),
-    homeTopRobots: document.getElementById("homeTopRobots"),
     rankTopMembers: document.getElementById("rankTopMembers"),
-    rankTopRobots: document.getElementById("rankTopRobots"),
     companyHomeTitle: document.getElementById("companyHomeTitle"),
     companyHomeAddress: document.getElementById("companyHomeAddress"),
     companyHomeFrame: document.getElementById("companyHomeFrame"),
@@ -1537,8 +1535,6 @@
       escapeHtml(memberLabel(row.memberId)) +
       "</strong><span>" +
       t("rankPrize", { amount: wwcAmount(row.prize), wins: row.wins }) +
-      "<br />" +
-      t("rankRobot", { model: row.robots.join(", ") }) +
       "</span></div></div>"
     );
   }
@@ -1583,47 +1579,8 @@
       .map((row, index) => Object.assign({ rank: index + 1 }, row));
   }
 
-  function topRobots() {
-    const rows = {};
-    state.successRecords.forEach((record) => {
-      const key = record.robotModel || "";
-      if (!key) return;
-      if (!rows[key]) {
-        rows[key] = { robotModel: key, prize: 0, wins: 0, members: [], firstAt: record.at };
-      }
-      const row = rows[key];
-      row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
-      row.wins += 1;
-      if (record.memberId && row.members.indexOf(record.memberId) === -1) row.members.push(record.memberId);
-      if (record.at < row.firstAt) row.firstAt = record.at;
-    });
-    return Object.keys(rows)
-      .map((key) => rows[key])
-      .sort((a, b) => {
-        if (b.wins !== a.wins) return b.wins - a.wins;
-        if (b.prize !== a.prize) return b.prize - a.prize;
-        return a.firstAt < b.firstAt ? -1 : 1;
-      })
-      .slice(0, 10)
-      .map((row, index) => Object.assign({ rank: index + 1 }, row));
-  }
-
   function topMemberHtml(row) {
     return rankingRowHtml(row);
-  }
-
-  function topRobotHtml(row) {
-    return (
-      '<div class="rank-row"><b class="rank-place">' +
-      row.rank +
-      "</b><div><strong>" +
-      escapeHtml(row.robotModel) +
-      "</strong><span>" +
-      t("rankPrize", { amount: wwcAmount(row.prize), wins: row.wins }) +
-      "<br />" +
-      t("topRobotMembers", { count: row.members.length }) +
-      "</span></div></div>"
-    );
   }
 
   function topBoardHtml(rows, renderer) {
@@ -1632,14 +1589,9 @@
   }
 
   function renderTopBoards() {
-    const members = topMembers();
-    const robots = topRobots();
-    const memberHtml = topBoardHtml(members, topMemberHtml);
-    const robotHtml = topBoardHtml(robots, topRobotHtml);
+    const memberHtml = topBoardHtml(topMembers(), topMemberHtml);
     if (els.homeTopMembers) els.homeTopMembers.innerHTML = memberHtml;
     if (els.rankTopMembers) els.rankTopMembers.innerHTML = memberHtml;
-    if (els.homeTopRobots) els.homeTopRobots.innerHTML = robotHtml;
-    if (els.rankTopRobots) els.rankTopRobots.innerHTML = robotHtml;
   }
 
   function renderRankings() {
