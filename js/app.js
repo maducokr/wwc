@@ -1306,10 +1306,9 @@
     }
     searchRuntime.view.failed = true;
     drawSearchTrail();
-    setGameStatus(t("searchFail", { name: withSubject(selectedRobot().name) }), "fail");
+    setGameStatus(t("searchFail"), "fail");
     setSearchButton("again");
-    els.prizeResult.hidden = false;
-    els.prizeResult.textContent = t("searchFailPrize");
+    els.prizeResult.hidden = true;
   }
 
   function playSearchStep(maze, steps, index, runId) {
