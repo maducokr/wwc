@@ -58,13 +58,14 @@ app.post("/api/signup", async (req, res) => {
   const phone = String(body.phone || "").replace(/\D/g, "");
   const walletAddress = text(body.walletAddress, 80);
   const homepage = role === "company" ? text(body.homepage, 120) : "";
+  const kybId = role === "company" ? text(body.kybId, 80) : "";
   if (!name || !/^\d{6,15}$/.test(phone) || !walletAddress) {
     return res.status(400).json({ error: "invalid_signup" });
   }
   if (email && password.length < 4) {
     return res.status(400).json({ error: "invalid_signup" });
   }
-  if (role === "company" && !homepage) {
+  if (role === "company" && (!homepage || !kybId)) {
     return res.status(400).json({ error: "invalid_signup" });
   }
 
@@ -91,7 +92,7 @@ app.post("/api/signup", async (req, res) => {
         [
           existing.rows[0].id,
           role,
-          role === "company" ? "" : name,
+          role === "company" ? kybId : name,
           name,
           phone,
           text(body.country, 8) || "KR",
@@ -112,7 +113,7 @@ app.post("/api/signup", async (req, res) => {
         [
           crypto.randomUUID(),
           role,
-          role === "company" ? "" : name,
+          role === "company" ? kybId : name,
           name,
           email || role + "." + phone + "@signup.local",
           hashPassword(password || crypto.randomBytes(12).toString("hex")),

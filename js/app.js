@@ -367,8 +367,18 @@
     const walletInput = document.querySelector('#signupForm input[name="walletAddress"]');
     const homepageLabel = document.getElementById("signupHomepageLabel");
     const homepageInput = document.getElementById("signupHomepageInput");
+    const kybLabel = document.getElementById("signupKybLabel");
+    const kybInput = document.getElementById("signupKybInput");
     if (walletInput) {
       walletInput.placeholder = isCompany ? t("walletPlaceholderPi") : t("walletPlaceholderWwc");
+    }
+    if (kybLabel) kybLabel.hidden = !isCompany;
+    const kybText = document.getElementById("signupKybText");
+    if (kybText) kybText.textContent = t("kybIdOrMail");
+    if (kybInput) {
+      kybInput.required = isCompany;
+      kybInput.placeholder = t("kybIdOrMail");
+      if (!isCompany) kybInput.value = "";
     }
     if (homepageLabel) homepageLabel.hidden = !isCompany;
     if (homepageInput) {
@@ -1732,13 +1742,18 @@
       state.country = country.code;
       state.lang = country.lang;
       const homepage = isCompany && form.homepage ? form.homepage.value.trim() : "";
+      const kybId = isCompany && form.kybId ? form.kybId.value.trim() : "";
+      if (isCompany && !kybId) {
+        document.getElementById("signupNotice").textContent = t("kybIdOrMail");
+        return;
+      }
       if (isCompany && !homepage) {
         document.getElementById("signupNotice").textContent = t("companyHomepageRequired");
         return;
       }
       const user = {
         name: identity,
-        piId: isCompany ? "" : identity,
+        piId: isCompany ? kybId : identity,
         email: "",
         role: form.role.value,
         coin: signupCoin(),
@@ -1754,6 +1769,7 @@
           applyRemoteState(
             await window.RoboApi.signup({
               name: identity,
+              kybId: kybId,
               phone: phone,
               role: user.role,
               walletAddress: user.walletAddress,
