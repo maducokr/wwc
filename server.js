@@ -468,6 +468,9 @@ app.get("/company.html", (_req, res) => {
 app.get("/privacy.html", (_req, res) => {
   res.sendFile(path.join(ROOT, "privacy.html"));
 });
+app.get("/terms.html", (_req, res) => {
+  res.sendFile(path.join(ROOT, "terms.html"));
+});
 
 app.use((req, res) => {
   if (req.path.startsWith("/api/")) {
