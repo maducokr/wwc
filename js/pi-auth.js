@@ -1,26 +1,66 @@
 (function () {
   const TOKEN_KEY = "robo-ad-maze-pi-access-token";
+  const SESSION_KEY = "robo-ad-maze-pi-session-token";
+  const USER_KEY = "robo-ad-maze-pi-user";
+  const APP_STUDIO_LOGIN_URL =
+    "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
   let initPromise = null;
   let authPromise = null;
   let accessToken = "";
+  let sessionToken = "";
+  let piUser = null;
 
-  function readStoredToken() {
+  function readStored(key) {
     try {
-      return localStorage.getItem(TOKEN_KEY) || "";
+      return localStorage.getItem(key) || "";
     } catch (error) {
       return "";
     }
   }
 
-  function storeAccessToken(token) {
-    accessToken = String(token || "");
+  function writeStored(key, value) {
     try {
-      if (accessToken) localStorage.setItem(TOKEN_KEY, accessToken);
-      else localStorage.removeItem(TOKEN_KEY);
+      if (value) localStorage.setItem(key, value);
+      else localStorage.removeItem(key);
     } catch (error) {
       /* ignore storage failures */
     }
+  }
+
+  function readStoredToken() {
+    return readStored(TOKEN_KEY);
+  }
+
+  function storeAccessToken(token) {
+    accessToken = String(token || "");
+    writeStored(TOKEN_KEY, accessToken);
     return accessToken;
+  }
+
+  function readStoredUser() {
+    try {
+      const raw = readStored(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  function storeSession(payload) {
+    sessionToken = String((payload && payload.sessionToken) || "");
+    const user = payload && payload.user ? payload.user : null;
+    piUser = user
+      ? {
+          uid: String(user.uid || ""),
+          username: String(user.username || ""),
+        }
+      : null;
+    writeStored(SESSION_KEY, sessionToken);
+    writeStored(USER_KEY, piUser ? JSON.stringify(piUser) : "");
+    return {
+      sessionToken: sessionToken,
+      user: piUser,
+    };
   }
 
   function onIncompletePaymentFound(payment) {
@@ -60,11 +100,34 @@
     return initPromise;
   }
 
+  async function exchangeAccessToken(token) {
+    const access = String(token || accessToken || readStoredToken());
+    if (!access) {
+      throw new Error("pi_access_token_missing");
+    }
+    const response = await fetch(APP_STUDIO_LOGIN_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: access }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const error = new Error((data && data.error) || "pi_appstudio_login_failed");
+      error.status = response.status;
+      throw error;
+    }
+    if (!data || !data.sessionToken) {
+      throw new Error("pi_session_token_missing");
+    }
+    return storeSession(data);
+  }
+
   function authenticate() {
     if (authPromise) return authPromise;
     authPromise = init()
       .then(() => window.Pi.authenticate(["username"], onIncompletePaymentFound))
       .then((auth) => storeAccessToken(auth && auth.accessToken))
+      .then((token) => exchangeAccessToken(token))
       .catch((error) => {
         authPromise = null;
         throw error;
@@ -77,19 +140,38 @@
     return Promise.race([
       authenticate(),
       new Promise((resolve) => {
-        window.setTimeout(() => resolve(accessToken || readStoredToken()), waitMs);
+        window.setTimeout(() => resolve(null), waitMs);
       }),
-    ]);
+    ]).then((result) => {
+      if (result && result.sessionToken) return result;
+      const token = accessToken || readStoredToken();
+      if (token && !(sessionToken || readStored(SESSION_KEY))) {
+        return exchangeAccessToken(token);
+      }
+      return {
+        sessionToken: sessionToken || readStored(SESSION_KEY),
+        user: piUser || readStoredUser(),
+      };
+    });
   }
 
   accessToken = readStoredToken();
+  sessionToken = readStored(SESSION_KEY);
+  piUser = readStoredUser();
 
   window.PiAuth = {
     init: init,
     authenticate: authenticate,
     authenticateWithTimeout: authenticateWithTimeout,
+    exchangeAccessToken: exchangeAccessToken,
     accessToken: function () {
       return accessToken || readStoredToken();
+    },
+    sessionToken: function () {
+      return sessionToken || readStored(SESSION_KEY);
+    },
+    user: function () {
+      return piUser || readStoredUser();
     },
   };
 })();
