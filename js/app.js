@@ -1833,6 +1833,13 @@
       state.country = country.code;
       state.lang = country.lang;
       try {
+        if (window.PiAuth) {
+          try {
+            await window.PiAuth.authenticateWithTimeout(12000);
+          } catch (piError) {
+            console.warn("Pi authenticate skipped:", piError && piError.message);
+          }
+        }
         if (state.dbMode) {
           applyRemoteState(
             await window.RoboApi.login({
@@ -2149,6 +2156,13 @@
   async function boot() {
     loadState();
     ensurePeriod();
+    if (window.PiAuth) {
+      window.PiAuth.init()
+        .then(() => window.PiAuth.authenticate())
+        .catch((error) => {
+          console.warn("Pi SDK init skipped:", error && error.message);
+        });
+    }
     await syncFromServer();
     window.I18n.country = state.country || "KR";
     window.I18n.setLanguage(state.lang || "ko");
