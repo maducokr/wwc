@@ -111,6 +111,8 @@
     mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
     startSearchButton: document.getElementById("startSearchButton"),
+    gameRobotSelectButton: document.getElementById("gameRobotSelectButton"),
+    searchControls: document.getElementById("searchControls"),
     coinRow: document.getElementById("coinRow"),
     payWalletPanel: document.getElementById("payWalletPanel"),
     walletPanel: document.getElementById("walletPanel"),
@@ -1363,13 +1365,19 @@
 
   function setSearchButton(mode) {
     if (!els.startSearchButton) return;
+    const again = mode === "again";
+    if (els.searchControls) els.searchControls.classList.toggle("split", again);
+    if (els.gameRobotSelectButton) {
+      els.gameRobotSelectButton.hidden = !again;
+      els.gameRobotSelectButton.textContent = t("robots");
+    }
     if (mode === "running") {
       els.startSearchButton.disabled = true;
       els.startSearchButton.textContent = t("searchingButton");
       return;
     }
     els.startSearchButton.disabled = false;
-    els.startSearchButton.textContent = mode === "again" ? t("searchAgain") : t("startSearch");
+    els.startSearchButton.textContent = again ? t("searchAgain") : t("startSearch");
   }
 
   function stopSearch(keepTrail) {
@@ -1858,6 +1866,7 @@
       els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
     }
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
+    document.getElementById("gameRobotSelectButton").addEventListener("click", () => showScreen("robots"));
 
     document.getElementById("signupRole").addEventListener("change", updateSignupIdentityField);
     document.getElementById("signupCountryCode").addEventListener("change", (event) => {
