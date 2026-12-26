@@ -415,6 +415,7 @@ app.use((req, res, next) => {
 });
 app.use("/css", express.static(path.join(ROOT, "css")));
 app.use("/js", express.static(path.join(ROOT, "js")));
+app.use(express.static(path.join(ROOT, "public")));
 app.get(["/", "/index.html"], (_req, res) => {
   res.sendFile(path.join(ROOT, "index.html"));
 });
