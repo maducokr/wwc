@@ -42,6 +42,9 @@
     login: function (body) {
       return request("/api/login", { method: "POST", body: JSON.stringify(body) });
     },
+    piLogin: function (accessToken) {
+      return request("/api/pi-login", { method: "POST", body: JSON.stringify({ accessToken: accessToken }) });
+    },
     registerRobot: function (body) {
       return request("/api/robots", { method: "POST", body: JSON.stringify(body) });
     },

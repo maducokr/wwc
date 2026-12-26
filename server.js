@@ -93,6 +93,29 @@ app.post("/api/login", async (req, res) => {
   }
 });
 
+app.post("/api/pi-login", async (req, res) => {
+  const accessToken = String((req.body && req.body.accessToken) || "").trim();
+  if (!accessToken) {
+    return res.status(400).json({ error: "invalid_pi_login" });
+  }
+
+  try {
+    const studio = await loginWithAppStudio(accessToken);
+    const user = await findOrCreatePiUser(studio.user);
+    const token = crypto.randomBytes(32).toString("hex");
+    await pool.query("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, user.id]);
+    const payload = await bootstrapPayload(user);
+    payload.token = token;
+    payload.piSessionToken = studio.sessionToken;
+    res.json(payload);
+  } catch (error) {
+    if (error && error.status === 401) {
+      return res.status(401).json({ error: "pi_login_failed" });
+    }
+    sendError(res, error);
+  }
+});
+
 app.post("/api/signup", async (req, res) => {
   const body = req.body || {};
   const role = body.role === "company" ? "company" : "member";
@@ -648,6 +671,69 @@ async function ensurePeriod(db) {
       [day]
     );
   }
+}
+
+async function loginWithAppStudio(accessToken) {
+  const response = await fetch("https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ accessToken: accessToken }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data || !data.sessionToken || !data.user || !data.user.uid) {
+    const error = new Error("pi_login_failed");
+    error.status = response.status === 401 ? 401 : 502;
+    throw error;
+  }
+  return {
+    sessionToken: String(data.sessionToken),
+    user: {
+      uid: String(data.user.uid),
+      username: String(data.user.username || data.user.uid),
+    },
+  };
+}
+
+async function findOrCreatePiUser(piUser) {
+  const uid = text(piUser.uid, 80);
+  const username = text(piUser.username, 80) || uid;
+  const existing = await pool.query(
+    `SELECT * FROM users
+     WHERE role = 'member'
+       AND (
+         pi_id = $1
+         OR pi_id = $2
+         OR name = $2
+       )
+     ORDER BY created_at ASC
+     LIMIT 1`,
+    [uid, username]
+  );
+  if (existing.rows[0]) {
+    if (existing.rows[0].pi_id !== uid) {
+      const updated = await pool.query(
+        `UPDATE users SET pi_id = $2, name = $3 WHERE id = $1 RETURNING *`,
+        [existing.rows[0].id, uid, username]
+      );
+      return updated.rows[0];
+    }
+    return existing.rows[0];
+  }
+
+  const inserted = await pool.query(
+    `INSERT INTO users (
+       id, role, pi_id, name, email, password_hash, phone, country, dial, lang, wallet_address, coin, homepage, privacy_consent
+     ) VALUES ($1,'member',$2,$3,$4,$5,'','KR','+82','ko','','WWC','', FALSE)
+     RETURNING *`,
+    [
+      crypto.randomUUID(),
+      uid,
+      username,
+      "pi-" + uid.replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 60) + "@pi.local",
+      hashPassword(crypto.randomBytes(12).toString("hex")),
+    ]
+  );
+  return inserted.rows[0];
 }
 
 async function userFromRequest(req, db) {

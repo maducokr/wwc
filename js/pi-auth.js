@@ -122,12 +122,26 @@
     return storeSession(data);
   }
 
+  async function createAppSession(token) {
+    if (!window.RoboApi || !window.RoboApi.piLogin) {
+      throw new Error("pi_app_login_unavailable");
+    }
+    return window.RoboApi.piLogin(token || accessToken || readStoredToken());
+  }
+
   function authenticate() {
     if (authPromise) return authPromise;
     authPromise = init()
       .then(() => window.Pi.authenticate(["username"], onIncompletePaymentFound))
       .then((auth) => storeAccessToken(auth && auth.accessToken))
       .then((token) => exchangeAccessToken(token))
+      .then((studio) =>
+        createAppSession(accessToken).then((appSession) => ({
+          sessionToken: studio.sessionToken,
+          user: studio.user,
+          appSession: appSession,
+        }))
+      )
       .catch((error) => {
         authPromise = null;
         throw error;
@@ -143,15 +157,28 @@
         window.setTimeout(() => resolve(null), waitMs);
       }),
     ]).then((result) => {
-      if (result && result.sessionToken) return result;
+      if (result && result.appSession) return result;
       const token = accessToken || readStoredToken();
-      if (token && !(sessionToken || readStored(SESSION_KEY))) {
-        return exchangeAccessToken(token);
+      if (!token) {
+        return {
+          sessionToken: sessionToken || readStored(SESSION_KEY),
+          user: piUser || readStoredUser(),
+          appSession: null,
+        };
       }
-      return {
-        sessionToken: sessionToken || readStored(SESSION_KEY),
-        user: piUser || readStoredUser(),
-      };
+      const studioReady = sessionToken || readStored(SESSION_KEY)
+        ? Promise.resolve({
+            sessionToken: sessionToken || readStored(SESSION_KEY),
+            user: piUser || readStoredUser(),
+          })
+        : exchangeAccessToken(token);
+      return studioReady.then((studio) =>
+        createAppSession(token).then((appSession) => ({
+          sessionToken: studio.sessionToken,
+          user: studio.user,
+          appSession: appSession,
+        }))
+      );
     });
   }
 

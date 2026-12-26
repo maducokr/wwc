@@ -1835,7 +1835,16 @@
       try {
         if (window.PiAuth) {
           try {
-            await window.PiAuth.authenticateWithTimeout(12000);
+            const piResult = await window.PiAuth.authenticateWithTimeout(12000);
+            if (piResult && piResult.appSession) {
+              applyRemoteState(piResult.appSession);
+              saveState();
+              applyLanguage();
+              notice.textContent = "";
+              updateHeader();
+              showScreen("home");
+              return;
+            }
           } catch (piError) {
             console.warn("Pi authenticate skipped:", piError && piError.message);
           }
@@ -2159,6 +2168,14 @@
     if (window.PiAuth) {
       window.PiAuth.init()
         .then(() => window.PiAuth.authenticate())
+        .then((result) => {
+          if (result && result.appSession) {
+            applyRemoteState(result.appSession);
+            saveState();
+            updateHeader();
+            showScreen("home");
+          }
+        })
         .catch((error) => {
           console.warn("Pi SDK init skipped:", error && error.message);
         });
