@@ -2,8 +2,6 @@
   const TOKEN_KEY = "robo-ad-maze-pi-access-token";
   const SESSION_KEY = "robo-ad-maze-pi-session-token";
   const USER_KEY = "robo-ad-maze-pi-user";
-  const APP_STUDIO_LOGIN_URL =
-    "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
   let initPromise = null;
   let authPromise = null;
   let accessToken = "";
@@ -100,33 +98,27 @@
     return initPromise;
   }
 
-  async function exchangeAccessToken(token) {
+  async function createAppSession(token) {
     const access = String(token || accessToken || readStoredToken());
     if (!access) {
       throw new Error("pi_access_token_missing");
     }
-    const response = await fetch(APP_STUDIO_LOGIN_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken: access }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = new Error((data && data.error) || "pi_appstudio_login_failed");
-      error.status = response.status;
-      throw error;
-    }
-    if (!data || !data.sessionToken) {
-      throw new Error("pi_session_token_missing");
-    }
-    return storeSession(data);
-  }
-
-  async function createAppSession(token) {
     if (!window.RoboApi || !window.RoboApi.piLogin) {
       throw new Error("pi_app_login_unavailable");
     }
-    return window.RoboApi.piLogin(token || accessToken || readStoredToken());
+    const appSession = await window.RoboApi.piLogin(access);
+    const studio = storeSession({
+      sessionToken: appSession && appSession.piSessionToken,
+      user: appSession && appSession.piUser,
+    });
+    if (!studio.sessionToken) {
+      throw new Error("pi_session_token_missing");
+    }
+    return {
+      sessionToken: studio.sessionToken,
+      user: studio.user,
+      appSession: appSession,
+    };
   }
 
   function authenticate() {
@@ -134,14 +126,7 @@
     authPromise = init()
       .then(() => window.Pi.authenticate(["username"], onIncompletePaymentFound))
       .then((auth) => storeAccessToken(auth && auth.accessToken))
-      .then((token) => exchangeAccessToken(token))
-      .then((studio) =>
-        createAppSession(accessToken).then((appSession) => ({
-          sessionToken: studio.sessionToken,
-          user: studio.user,
-          appSession: appSession,
-        }))
-      )
+      .then((token) => createAppSession(token))
       .catch((error) => {
         authPromise = null;
         throw error;
@@ -166,19 +151,7 @@
           appSession: null,
         };
       }
-      const studioReady = sessionToken || readStored(SESSION_KEY)
-        ? Promise.resolve({
-            sessionToken: sessionToken || readStored(SESSION_KEY),
-            user: piUser || readStoredUser(),
-          })
-        : exchangeAccessToken(token);
-      return studioReady.then((studio) =>
-        createAppSession(token).then((appSession) => ({
-          sessionToken: studio.sessionToken,
-          user: studio.user,
-          appSession: appSession,
-        }))
-      );
+      return createAppSession(token);
     });
   }
 
@@ -190,7 +163,6 @@
     init: init,
     authenticate: authenticate,
     authenticateWithTimeout: authenticateWithTimeout,
-    exchangeAccessToken: exchangeAccessToken,
     accessToken: function () {
       return accessToken || readStoredToken();
     },

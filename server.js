@@ -35,7 +35,7 @@ const CONTENT_SECURITY_POLICY = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data: blob:",
-  "connect-src 'self' https://socialchain.app https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com https://open.er-api.com https://api.coingecko.com",
+  "connect-src 'self' https://socialchain.app https://open.er-api.com https://api.coingecko.com",
   "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com",
   "base-uri 'self'",
   "form-action 'self'",
@@ -126,6 +126,7 @@ app.post("/api/pi-login", async (req, res) => {
     const payload = await bootstrapPayload(user);
     payload.token = token;
     payload.piSessionToken = studio.sessionToken;
+    payload.piUser = studio.user;
     res.json(payload);
   } catch (error) {
     if (error && error.status === 401) {
