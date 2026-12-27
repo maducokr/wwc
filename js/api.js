@@ -54,5 +54,14 @@
     prize: function (body) {
       return request("/api/prize", { method: "POST", body: JSON.stringify(body) });
     },
+    approvePayment: function (body) {
+      return request("/api/payments/approve", { method: "POST", body: JSON.stringify(body) });
+    },
+    completePayment: function (body) {
+      return request("/api/payments/complete", { method: "POST", body: JSON.stringify(body) });
+    },
+    incompletePayment: function (body) {
+      return request("/api/payments/incomplete", { method: "POST", body: JSON.stringify(body) });
+    },
   };
 })();

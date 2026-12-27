@@ -2,11 +2,13 @@
   const TOKEN_KEY = "robo-ad-maze-pi-access-token";
   const SESSION_KEY = "robo-ad-maze-pi-session-token";
   const USER_KEY = "robo-ad-maze-pi-user";
+  const AUTH_SCOPES = ["username", "payments", "wallet_address"];
   let initPromise = null;
   let authPromise = null;
   let accessToken = "";
   let sessionToken = "";
   let piUser = null;
+  let pendingIncompletePayment = null;
 
   function readStored(key) {
     try {
@@ -62,7 +64,23 @@
   }
 
   function onIncompletePaymentFound(payment) {
-    console.warn("Incomplete Pi payment found:", payment && payment.identifier);
+    pendingIncompletePayment = payment || null;
+    completeIncompletePayment(payment).catch((error) => {
+      console.warn("Incomplete Pi payment found:", payment && payment.identifier, error);
+    });
+  }
+
+  async function completeIncompletePayment(payment) {
+    const current = payment || pendingIncompletePayment;
+    if (!current || !current.identifier) return null;
+    if (!window.RoboApi || !window.RoboApi.incompletePayment) return null;
+    if (!window.RoboApi.token || !window.RoboApi.token()) return null;
+    const payload = await window.RoboApi.incompletePayment({
+      paymentId: current.identifier,
+      txid: current.transaction && current.transaction.txid ? current.transaction.txid : "",
+    });
+    pendingIncompletePayment = null;
+    return payload;
   }
 
   function waitForSdk(timeoutMs) {
@@ -114,6 +132,10 @@
     if (!studio.sessionToken) {
       throw new Error("pi_session_token_missing");
     }
+    if (appSession && appSession.token && window.RoboApi.setToken) {
+      window.RoboApi.setToken(appSession.token);
+    }
+    await completeIncompletePayment(pendingIncompletePayment);
     return {
       sessionToken: studio.sessionToken,
       user: studio.user,
@@ -124,7 +146,7 @@
   function authenticate() {
     if (authPromise) return authPromise;
     authPromise = init()
-      .then(() => window.Pi.authenticate(["username"], onIncompletePaymentFound))
+      .then(() => window.Pi.authenticate(AUTH_SCOPES, onIncompletePaymentFound))
       .then((auth) => storeAccessToken(auth && auth.accessToken))
       .then((token) => createAppSession(token))
       .catch((error) => {
@@ -155,6 +177,61 @@
     });
   }
 
+  function createPayment(paymentData) {
+    return Promise.race([
+      authenticate(),
+      new Promise((_, reject) => {
+        window.setTimeout(() => {
+          const error = new Error("pi_payment_unavailable");
+          error.code = "payment_failed";
+          reject(error);
+        }, 12000);
+      }),
+    ]).then(
+      () =>
+        new Promise((resolve, reject) => {
+          if (!window.Pi || typeof window.Pi.createPayment !== "function") {
+            reject(new Error("pi_payment_unavailable"));
+            return;
+          }
+          window.Pi.createPayment(paymentData, {
+            onReadyForServerApproval: async (paymentId) => {
+              try {
+                await window.RoboApi.approvePayment({
+                  paymentId: paymentId,
+                  company: paymentData && paymentData.metadata ? paymentData.metadata.company : "",
+                  feature: paymentData && paymentData.metadata ? paymentData.metadata.feature : "subscription",
+                });
+              } catch (error) {
+                reject(error);
+              }
+            },
+            onReadyForServerCompletion: async (paymentId, txid) => {
+              try {
+                const payload = await window.RoboApi.completePayment({
+                  paymentId: paymentId,
+                  txid: txid,
+                });
+                resolve(payload);
+              } catch (error) {
+                reject(error);
+              }
+            },
+            onCancel: () => {
+              const error = new Error("payment_cancelled");
+              error.code = "payment_cancelled";
+              reject(error);
+            },
+            onError: (error) => {
+              const wrapped = error instanceof Error ? error : new Error("payment_failed");
+              wrapped.code = wrapped.code || "payment_failed";
+              reject(wrapped);
+            },
+          });
+        })
+    );
+  }
+
   accessToken = readStoredToken();
   sessionToken = readStored(SESSION_KEY);
   piUser = readStoredUser();
@@ -163,6 +240,8 @@
     init: init,
     authenticate: authenticate,
     authenticateWithTimeout: authenticateWithTimeout,
+    createPayment: createPayment,
+    completeIncompletePayment: completeIncompletePayment,
     accessToken: function () {
       return accessToken || readStoredToken();
     },

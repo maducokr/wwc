@@ -84,8 +84,23 @@ CREATE TABLE IF NOT EXISTS won_mazes (
   PRIMARY KEY (user_id, maze_id)
 );
 
+CREATE TABLE IF NOT EXISTS pi_payments (
+  id TEXT PRIMARY KEY,
+  payment_id TEXT NOT NULL UNIQUE,
+  user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  direction TEXT NOT NULL,
+  feature TEXT NOT NULL,
+  amount NUMERIC(18, 7) NOT NULL,
+  company TEXT NOT NULL DEFAULT '',
+  maze_id INTEGER,
+  txid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS success_records_created_at_idx ON success_records (created_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
+CREATE INDEX IF NOT EXISTS pi_payments_user_id_idx ON pi_payments (user_id);
 
 INSERT INTO platform_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 

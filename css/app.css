@@ -1271,6 +1271,10 @@ html[dir="rtl"] .help-list {
   margin-top: 12px;
 }
 
+#registerPayButton {
+  margin-bottom: 8px;
+}
+
 @media (min-width: 420px) {
   .maze-grid,
   .logo-strip {

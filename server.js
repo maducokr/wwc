@@ -8,6 +8,8 @@ loadEnvFile();
 
 const PORT = Number(process.env.PORT) || 10000;
 const ROOT = __dirname;
+const PI_API_BASE = "https://api.minepi.com/v2";
+const FALLBACK_PI_USD = 0.0544;
 const DAILY_PRIZE_RATE = 0.01;
 const PRIZE_MAZE_COUNT = 30;
 const MONTHLY_FEE_KRW = 300000;
@@ -28,6 +30,7 @@ const MOCK_ROBOT_IDS = ["h1", "d1", "w1", "s1", "m1", "c1"];
 const pool = createPool();
 const app = express();
 let rates = { usdKrw: FALLBACK_USD_KRW, fetchedAt: 0 };
+let piRates = { piUsd: FALLBACK_PI_USD, fetchedAt: 0 };
 
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
@@ -256,6 +259,9 @@ app.post("/api/robots", async (req, res) => {
   if (!companyName || !model || !imageUrl.startsWith("data:image/")) {
     return res.status(400).json({ error: "invalid_robot" });
   }
+  if (!(await companyHasPaidSubscription(companyName))) {
+    return res.status(403).json({ error: "subscription_required" });
+  }
 
   const client = await pool.connect();
   try {
@@ -294,13 +300,93 @@ app.post("/api/robots", async (req, res) => {
   }
 });
 
+app.post("/api/payments/approve", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: "login_required" });
+    const paymentId = text(req.body && req.body.paymentId, 120);
+    const companyName = text(req.body && req.body.company, 24);
+    const feature = text(req.body && req.body.feature, 40) || "subscription";
+    if (!paymentId || feature !== "subscription" || !companyName) {
+      return res.status(400).json({ error: "invalid_payment" });
+    }
+    const payment = await getPiPayment(paymentId);
+    await assertSubscriptionPayment(payment, companyName);
+    await savePiPayment({
+      paymentId: paymentId,
+      userId: user.id,
+      direction: "user_to_app",
+      feature: "subscription",
+      amount: Number(payment.amount),
+      company: companyName,
+      status: "approved_pending",
+    });
+    const approval = await piPlatform("/payments/" + encodeURIComponent(paymentId) + "/approve", { method: "POST" });
+    if (!approval.ok) {
+      return res.status(approval.status).json({ error: "payment_approve_failed", detail: approval.data });
+    }
+    await pool.query("UPDATE pi_payments SET status = 'approved' WHERE payment_id = $1", [paymentId]);
+    res.json(approval.data);
+  } catch (error) {
+    sendPaymentError(res, error);
+  }
+});
+
+app.post("/api/payments/complete", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: "login_required" });
+    const paymentId = text(req.body && req.body.paymentId, 120);
+    const txid = text(req.body && req.body.txid, 120);
+    if (!paymentId || !txid) {
+      return res.status(400).json({ error: "invalid_payment" });
+    }
+    const payload = await completeUserPayment(user, paymentId, txid);
+    res.json(payload);
+  } catch (error) {
+    sendPaymentError(res, error);
+  }
+});
+
+app.post("/api/payments/incomplete", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: "login_required" });
+    const paymentId = text(req.body && req.body.paymentId, 120);
+    if (!paymentId) return res.status(400).json({ error: "invalid_payment" });
+    const payment = await getPiPayment(paymentId);
+    const txid = text(
+      (req.body && req.body.txid) || (payment.transaction && payment.transaction.txid) || "",
+      120
+    );
+    if (!txid) {
+      return res.json(await bootstrapPayload(user));
+    }
+    const payload = await completeUserPayment(user, paymentId, txid);
+    res.json(payload);
+  } catch (error) {
+    sendPaymentError(res, error);
+  }
+});
+
 app.post("/api/subscribe", async (req, res) => {
   const body = req.body || {};
   const companyName = text(body.company, 24);
   const fromWallet = text(body.fromWallet, 80);
   const memo = text(body.memo, 40);
+  const paymentId = text(body.paymentId, 120);
   if (!companyName || !fromWallet) {
     return res.status(400).json({ error: "invalid_subscribe" });
+  }
+  if (!paymentId) {
+    return res.status(400).json({ error: "payment_required" });
+  }
+  const paid = await pool.query(
+    "SELECT 1 FROM pi_payments WHERE payment_id = $1 AND feature = 'subscription' AND status = 'completed'",
+    [paymentId]
+  );
+  if (!paid.rows[0]) {
+    return res.status(402).json({ error: "payment_required" });
   }
 
   const client = await pool.connect();
@@ -366,7 +452,21 @@ app.post("/api/prize", async (req, res) => {
       const won = await client.query("SELECT 1 FROM won_mazes WHERE user_id = $1 AND maze_id = $2", [user.id, mazeId]);
       if (won.rows[0]) {
         await client.query("ROLLBACK");
-        return res.status(409).json({ error: "already_paid" });
+        const payload = await bootstrapPayload(user);
+        const prior = (
+          await pool.query(
+            `SELECT prize, paid_usd AS "paidUsd" FROM success_records
+             WHERE user_id = $1 AND maze_id = $2
+             ORDER BY created_at DESC LIMIT 1`,
+            [user.id, mazeId]
+          )
+        ).rows[0];
+        payload.prize = {
+          amount: prior ? Number(prior.prize) : 0,
+          paidUsd: prior ? Number(prior.paidUsd) : 0,
+        };
+        payload.piPayout = await payMazePrize(user, mazeId, prior ? Number(prior.paidUsd) : 0);
+        return res.json(payload);
       }
     }
 
@@ -440,6 +540,7 @@ app.post("/api/prize", async (req, res) => {
     const freshUser = user ? (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0] : null;
     const payload = await bootstrapPayload(freshUser);
     payload.prize = { amount, paidUsd, robotModel: robot.name, memberId };
+    payload.piPayout = await payMazePrize(freshUser, mazeId, paidUsd);
     res.json(payload);
   } catch (error) {
     await client.query("ROLLBACK");
@@ -497,6 +598,21 @@ async function start() {
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE robots ADD COLUMN IF NOT EXISTS promo_images TEXT NOT NULL DEFAULT '[]'");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_consent BOOLEAN NOT NULL DEFAULT FALSE");
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS pi_payments (
+      id TEXT PRIMARY KEY,
+      payment_id TEXT NOT NULL UNIQUE,
+      user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      direction TEXT NOT NULL,
+      feature TEXT NOT NULL,
+      amount NUMERIC(18, 7) NOT NULL,
+      company TEXT NOT NULL DEFAULT '',
+      maze_id INTEGER,
+      txid TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
   await pool.query(`
     UPDATE companies SET homepage = 'company.html?id=' || id
     WHERE custom = FALSE AND (homepage IS NULL OR homepage = '')
@@ -632,7 +748,7 @@ async function bootstrapPayload(user) {
     db: true,
     user: user ? publicUser(user) : null,
     wallet: user ? Number(user.wallet_wwc) : 0,
-    subscribed: Boolean(user && user.role === "company"),
+    subscribed: await userHasPaidSubscription(user),
     wwcIssued: Number(state.wwc_issued),
     dailyDate: state.daily_date,
     dailyPaid: Number(state.daily_paid),
@@ -789,6 +905,300 @@ function publicUser(user) {
     phone: user.phone,
     lang: user.lang,
   };
+}
+
+function piApiKey() {
+  return String(process.env.PI_API_KEY || "").trim();
+}
+
+function piWalletSeed() {
+  return String(process.env.PI_WALLET_PRIVATE_SEED || "").trim();
+}
+
+async function piPlatform(path, options) {
+  const key = piApiKey();
+  if (!key) {
+    const error = new Error("pi_api_key_missing");
+    error.status = 503;
+    error.code = "pi_api_key_missing";
+    throw error;
+  }
+  const response = await fetch(PI_API_BASE + path, {
+    method: (options && options.method) || "GET",
+    headers: Object.assign(
+      { Authorization: "Key " + key },
+      options && options.body ? { "Content-Type": "application/json" } : {},
+      (options && options.headers) || {}
+    ),
+    body: options && options.body ? options.body : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  return { ok: response.ok, status: response.status, data: data };
+}
+
+async function getPiPayment(paymentId) {
+  const result = await piPlatform("/payments/" + encodeURIComponent(paymentId));
+  if (!result.ok || !result.data || !result.data.identifier) {
+    const error = new Error("payment_lookup_failed");
+    error.status = result.status || 502;
+    error.code = "payment_lookup_failed";
+    throw error;
+  }
+  return result.data;
+}
+
+async function currentPiUsd() {
+  if (Date.now() - piRates.fetchedAt < 10 * 60 * 1000) return piRates.piUsd;
+  try {
+    const response = await fetch("https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd");
+    const data = await response.json();
+    if (data && data["pi-network"] && Number(data["pi-network"].usd) > 0) {
+      piRates = { piUsd: Number(data["pi-network"].usd), fetchedAt: Date.now() };
+    }
+  } catch (error) {
+    piRates.fetchedAt = Date.now();
+  }
+  return piRates.piUsd;
+}
+
+async function monthlyFeePi() {
+  const usdKrw = await currentUsdKrw();
+  const piUsd = await currentPiUsd();
+  return roundPrice(MONTHLY_FEE_KRW / usdKrw / piUsd);
+}
+
+async function assertSubscriptionPayment(payment, companyName) {
+  const expected = await monthlyFeePi();
+  const amount = Number(payment && payment.amount);
+  const metadata = (payment && payment.metadata) || {};
+  if (!payment || payment.direction !== "user_to_app") {
+    const error = new Error("invalid_payment");
+    error.status = 400;
+    error.code = "invalid_payment";
+    throw error;
+  }
+  if (payment.status && (payment.status.cancelled || payment.status.user_cancelled)) {
+    const error = new Error("payment_cancelled");
+    error.status = 409;
+    error.code = "payment_cancelled";
+    throw error;
+  }
+  if (!(amount > 0) || Math.abs(amount - expected) > Math.max(0.05, expected * 0.08)) {
+    const error = new Error("payment_amount_mismatch");
+    error.status = 400;
+    error.code = "payment_amount_mismatch";
+    throw error;
+  }
+  if (metadata.feature && metadata.feature !== "subscription") {
+    const error = new Error("invalid_payment");
+    error.status = 400;
+    error.code = "invalid_payment";
+    throw error;
+  }
+  if (metadata.company && text(metadata.company, 24) !== companyName) {
+    const error = new Error("invalid_payment");
+    error.status = 400;
+    error.code = "invalid_payment";
+    throw error;
+  }
+}
+
+async function savePiPayment(entry) {
+  await pool.query(
+    `INSERT INTO pi_payments (id, payment_id, user_id, direction, feature, amount, company, maze_id, txid, status)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     ON CONFLICT (payment_id) DO UPDATE
+     SET user_id = EXCLUDED.user_id,
+         amount = EXCLUDED.amount,
+         company = EXCLUDED.company,
+         maze_id = COALESCE(EXCLUDED.maze_id, pi_payments.maze_id),
+         txid = CASE WHEN EXCLUDED.txid = '' THEN pi_payments.txid ELSE EXCLUDED.txid END,
+         status = EXCLUDED.status`,
+    [
+      crypto.randomUUID(),
+      entry.paymentId,
+      entry.userId || null,
+      entry.direction,
+      entry.feature,
+      entry.amount,
+      entry.company || "",
+      entry.mazeId || null,
+      entry.txid || "",
+      entry.status,
+    ]
+  );
+}
+
+async function recordPaidSubscription(user, companyName, payment) {
+  const month = currentMonthKey();
+  const company = (await pool.query("SELECT * FROM companies WHERE name = $1", [companyName])).rows[0];
+  const fromWallet = text((payment && payment.from_address) || (user && user.wallet_address) || "pi-wallet", 80);
+  await pool.query(
+    `INSERT INTO subscriptions (id, company_id, company, plan_id, price_krw, month, demo, from_wallet, memo)
+     VALUES ($1, $2, $3, 'monthly', $4, $5, FALSE, $6, $7)
+     ON CONFLICT (company, month) DO UPDATE
+     SET company_id = EXCLUDED.company_id,
+         price_krw = EXCLUDED.price_krw,
+         demo = FALSE,
+         from_wallet = EXCLUDED.from_wallet,
+         memo = EXCLUDED.memo`,
+    [
+      crypto.randomUUID(),
+      company ? company.id : "",
+      companyName,
+      MONTHLY_FEE_KRW,
+      month,
+      fromWallet,
+      text((payment && payment.memo) || "Pi subscription", 40),
+    ]
+  );
+  if (user) {
+    await pool.query(
+      `UPDATE users
+       SET role = 'company', name = $2, wallet_address = CASE WHEN wallet_address = '' THEN $3 ELSE wallet_address END, coin = 'Pi'
+       WHERE id = $1`,
+      [user.id, companyName, fromWallet]
+    );
+  }
+}
+
+async function completeUserPayment(user, paymentId, txid) {
+  const stored = (await pool.query("SELECT * FROM pi_payments WHERE payment_id = $1", [paymentId])).rows[0];
+  const payment = await getPiPayment(paymentId);
+  const companyName = text((stored && stored.company) || (payment.metadata && payment.metadata.company) || user.name, 24);
+  await assertSubscriptionPayment(payment, companyName);
+  const completion = await piPlatform("/payments/" + encodeURIComponent(paymentId) + "/complete", {
+    method: "POST",
+    body: JSON.stringify({ txid: txid }),
+  });
+  if (!completion.ok) {
+    const error = new Error("payment_complete_failed");
+    error.status = completion.status;
+    error.code = "payment_complete_failed";
+    throw error;
+  }
+  const verified = completion.data || payment;
+  if (!(verified.status && verified.status.developer_completed)) {
+    const error = new Error("payment_complete_failed");
+    error.status = 502;
+    error.code = "payment_complete_failed";
+    throw error;
+  }
+  await savePiPayment({
+    paymentId: paymentId,
+    userId: user.id,
+    direction: "user_to_app",
+    feature: "subscription",
+    amount: Number(verified.amount || payment.amount),
+    company: companyName,
+    txid: txid,
+    status: "completed",
+  });
+  await recordPaidSubscription(user, companyName, verified);
+  const freshUser = (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0];
+  const payload = await bootstrapPayload(freshUser);
+  payload.payment = { paymentId: paymentId, txid: txid, feature: "subscription", company: companyName };
+  return payload;
+}
+
+async function companyHasPaidSubscription(companyName) {
+  const name = text(companyName, 24);
+  if (!name) return false;
+  const result = await pool.query(
+    `SELECT 1 FROM subscriptions
+     WHERE month = $1 AND demo = FALSE AND company = $2
+     LIMIT 1`,
+    [currentMonthKey(), name]
+  );
+  return Boolean(result.rows[0]);
+}
+
+async function userHasPaidSubscription(user) {
+  if (!user) return false;
+  if (await companyHasPaidSubscription(user.name)) return true;
+  const result = await pool.query(
+    `SELECT 1 FROM pi_payments
+     WHERE user_id = $1 AND feature = 'subscription' AND status = 'completed'
+       AND created_at >= date_trunc('month', NOW())
+     LIMIT 1`,
+    [user.id]
+  );
+  return Boolean(result.rows[0]);
+}
+
+function loadPiBackend() {
+  const loaded = require("pi-backend");
+  return loaded && loaded.default ? loaded.default : loaded;
+}
+
+async function payMazePrize(user, mazeId, paidUsd) {
+  if (!user || user.role === "company") {
+    return { ok: false, error: "company_no_prize" };
+  }
+  const existing = await pool.query(
+    `SELECT payment_id, txid, status FROM pi_payments
+     WHERE user_id = $1 AND feature = 'prize' AND maze_id = $2 AND status = 'completed'
+     LIMIT 1`,
+    [user.id, mazeId]
+  );
+  if (existing.rows[0]) {
+    return { ok: true, paymentId: existing.rows[0].payment_id, txid: existing.rows[0].txid, reused: true };
+  }
+  if (!piApiKey() || !piWalletSeed()) {
+    return { ok: false, error: "pi_payout_unconfigured" };
+  }
+  if (!user.pi_id) {
+    return { ok: false, error: "pi_uid_missing" };
+  }
+  try {
+    const piUsd = await currentPiUsd();
+    const amount = Math.max(0.01, roundPrice(Number(paidUsd) / piUsd));
+    const PiNetwork = loadPiBackend();
+    const pi = new PiNetwork(piApiKey(), piWalletSeed());
+    const paymentId = await pi.createPayment({
+      amount: amount,
+      memo: "RoboAd Maze prize",
+      metadata: { feature: "prize", mazeId: mazeId, userId: user.id },
+      uid: user.pi_id,
+    });
+    await savePiPayment({
+      paymentId: paymentId,
+      userId: user.id,
+      direction: "app_to_user",
+      feature: "prize",
+      amount: amount,
+      mazeId: mazeId,
+      status: "created",
+    });
+    const txid = await pi.submitPayment(paymentId);
+    const completed = await pi.completePayment(paymentId, txid);
+    await savePiPayment({
+      paymentId: paymentId,
+      userId: user.id,
+      direction: "app_to_user",
+      feature: "prize",
+      amount: amount,
+      mazeId: mazeId,
+      txid: txid,
+      status: completed && completed.status && completed.status.developer_completed ? "completed" : "submitted",
+    });
+    return {
+      ok: Boolean(completed && completed.status && completed.status.developer_completed),
+      paymentId: paymentId,
+      txid: txid,
+      amount: amount,
+    };
+  } catch (error) {
+    console.error(error);
+    return { ok: false, error: error.code || error.message || "pi_payout_failed" };
+  }
+}
+
+function sendPaymentError(res, error) {
+  const status = Number(error && error.status) || 500;
+  const code = (error && error.code) || (error && error.message) || "server_error";
+  if (status >= 500) console.error(error);
+  res.status(status).json({ error: code });
 }
 
 async function currentUsdKrw() {

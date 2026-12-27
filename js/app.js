@@ -107,6 +107,7 @@
     gameStatus: document.getElementById("gameStatus"),
     gameIntro: document.getElementById("gameIntro"),
     prizeResult: document.getElementById("prizeResult"),
+    prizeClaimButton: document.getElementById("prizeClaimButton"),
     gameStage: document.getElementById("gameStage"),
     mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
@@ -815,6 +816,14 @@
     if (error && error.code === "daily_exhausted") return t("dailyPrizeExhausted");
     if (error && error.code === "supply_exhausted") return t("wwcSupplyExhausted");
     if (error && error.code === "company_no_prize") return t("companyNoPrize");
+    if (error && error.code === "payment_cancelled") return t("payCancelled");
+    if (error && error.code === "payment_required") return t("paymentRequired");
+    if (error && error.code === "subscription_required") return t("registerNeedPay");
+    if (error && error.code === "pi_api_key_missing") return t("piApiKeyMissing");
+    if (error && error.message === "pi_payment_unavailable") return t("payNeedPiBrowser");
+    if (error && (error.code === "payment_failed" || error.code === "payment_approve_failed" || error.code === "payment_complete_failed")) {
+      return t("payFailed");
+    }
     return t("dbSaveFailed");
   }
 
@@ -1374,6 +1383,7 @@
     if (mode === "running") {
       els.startSearchButton.disabled = true;
       els.startSearchButton.textContent = t("searchingButton");
+      showPrizeClaimButton(false);
       return;
     }
     els.startSearchButton.disabled = false;
@@ -1448,7 +1458,16 @@
       drawSearchTrail();
       setGameStatus(t("searchFound", { name: withSubject(selectedRobot().name) }), "ok");
       setSearchButton("again");
-      awardPrize(maze);
+      if (state.user && state.user.role === "company") {
+        setPrizeResult(t("companyNoPrize"));
+        showPrizeClaimButton(false);
+      } else if (!maze.solvable) {
+        setPrizeResult("");
+        showPrizeClaimButton(false);
+      } else {
+        setPrizeResult(t("prizeClaimReady"));
+        showPrizeClaimButton(true);
+      }
       return;
     }
     searchRuntime.view.failed = true;
@@ -1456,6 +1475,14 @@
     setGameStatus(t("searchFail"), "fail");
     setSearchButton("again");
     setPrizeResult("");
+    showPrizeClaimButton(false);
+  }
+
+  function showPrizeClaimButton(visible) {
+    if (!els.prizeClaimButton) return;
+    els.prizeClaimButton.hidden = !visible;
+    els.prizeClaimButton.disabled = false;
+    els.prizeClaimButton.textContent = t("prizeClaim");
   }
 
   function playSearchStep(maze, steps, index, runId) {
@@ -1512,6 +1539,7 @@
     state.searching = true;
     state.robotPos = maze.start.slice();
     setPrizeResult("");
+    showPrizeClaimButton(false);
     searchRuntime.view = {
       visited: {},
       dead: {},
@@ -1538,6 +1566,7 @@
     const robot = selectedRobot();
     state.awardedThisRun = false;
     setPrizeResult("");
+    showPrizeClaimButton(false);
     renderBanner(els.gameAdBanner, robot);
     const logo = els.gameAdBanner.querySelector("img");
     if (logo && !logo.complete) {
@@ -1738,10 +1767,20 @@
           updateHeader();
           renderRankings();
           const amount = payload.prize ? payload.prize.amount : 0;
-          setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
+          const payout = payload.piPayout || {};
+          if (payout.ok) {
+            setPrizeResult(t("prizePiPaid", { amount: localeNumber(amount), pi: localeNumber(payout.amount || 0) }));
+          } else {
+            const reason =
+              payout.error === "pi_payout_unconfigured"
+                ? t("prizePiUnconfigured")
+                : payout.error || t("payFailed");
+            setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }) + " " + t("prizePiPending", { reason: reason }));
+          }
+          showPrizeClaimButton(false);
         } catch (error) {
-          state.awardedThisRun = true;
           setPrizeResult(dbErrorText(error));
+          if (els.prizeClaimButton) els.prizeClaimButton.disabled = false;
         }
       })();
       prizeWrite = write;
@@ -1779,6 +1818,7 @@
     updateHeader();
     renderRankings();
     setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
+    showPrizeClaimButton(false);
   }
 
   function generateMazes() {
@@ -1883,6 +1923,12 @@
     }
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
     document.getElementById("gameRobotSelectButton").addEventListener("click", () => showScreen("robots"));
+    document.getElementById("prizeClaimButton").addEventListener("click", async () => {
+      const maze = selectedMaze();
+      if (!maze) return;
+      els.prizeClaimButton.disabled = true;
+      await awardPrize(maze);
+    });
 
     document.getElementById("signupRole").addEventListener("change", updateSignupIdentityField);
     document.getElementById("signupCountryCode").addEventListener("change", (event) => {
@@ -1988,11 +2034,38 @@
       }
     });
 
+    document.getElementById("registerPayButton").addEventListener("click", async () => {
+      const form = document.getElementById("registerForm");
+      const notice = document.getElementById("registerNotice");
+      const companyName = form.company.value.trim();
+      if (!companyName) {
+        notice.textContent = t("makerCompany");
+        return;
+      }
+      try {
+        await payMakerSubscription(companyName, (state.user && state.user.walletAddress) || "pi-wallet", "robot-image-upload");
+        notice.textContent = t("payDone", {
+          plan: planName(defaultPlan()),
+          price: subscribeAmount(defaultPlan()),
+          from: (state.user && state.user.walletAddress) || "Pi",
+          to: PLATFORM_WALLETS.piReceive,
+          total: krwAmount(monthlySubscriptionTotal()),
+          daily: wwcAmount(dailyPrizeBudget()),
+        });
+      } catch (error) {
+        notice.textContent = dbErrorText(error);
+      }
+    });
+
     document.getElementById("registerForm").addEventListener("submit", async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const notice = document.getElementById("registerNotice");
       try {
+        if (state.dbMode && !state.subscribed) {
+          notice.textContent = t("registerNeedPay");
+          return;
+        }
         const promoImages = await promoImagesFromFiles(form.image.files);
         const imageUrl = promoImages[0];
         const companyName = form.company.value.trim();
@@ -2072,13 +2145,7 @@
       const companyName = form.company.value.trim();
       try {
         if (state.dbMode) {
-          applyRemoteState(
-            await window.RoboApi.subscribe({
-              company: companyName,
-              fromWallet: fromWallet,
-              memo: form.memo.value.trim(),
-            })
-          );
+          await payMakerSubscription(companyName, fromWallet, form.memo.value.trim());
         } else {
           state.subscribed = true;
           recordSubscription(companyName, plan);
@@ -2115,6 +2182,25 @@
     });
 
     document.getElementById("payForm").fromWallet.addEventListener("input", renderPayWallets);
+
+    async function payMakerSubscription(companyName, fromWallet, memo) {
+      if (!window.PiAuth || !window.PiAuth.createPayment) {
+        const error = new Error("pi_payment_unavailable");
+        error.code = "payment_failed";
+        throw error;
+      }
+      const payload = await window.PiAuth.createPayment({
+        amount: monthlyFeePi(),
+        memo: memo || "RoboAd Maze monthly subscription",
+        metadata: { feature: "subscription", company: companyName, fromWallet: fromWallet },
+      });
+      applyRemoteState(payload);
+      saveState();
+      renderPayWallets();
+      renderWallets();
+      updateHeader();
+      return payload;
+    }
 
     function onGameViewportChange() {
       if (document.getElementById("screen-game").classList.contains("active")) {
