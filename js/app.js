@@ -375,14 +375,14 @@
 
   function fillCountrySelect() {
     const current = state.country || "KR";
-    ["signupCountryCode", "loginCountryCode"].forEach((id) => {
+    ["signupCountryCode", "menuLanguage"].forEach((id) => {
       const select = document.getElementById(id);
       if (!select) return;
       select.innerHTML = "";
       window.I18n.countries.forEach((country) => {
         const option = document.createElement("option");
         option.value = country.code;
-        option.textContent = country.dial + " " + country.name;
+        option.textContent = id === "menuLanguage" ? country.name : country.dial + " " + country.name;
         select.appendChild(option);
       });
       select.value = current;
@@ -418,12 +418,11 @@
     renderRobots();
     renderPlans();
     renderPayWallets();
+    renderWallets();
     renderHomeAds();
     renderRankings();
     updateHeader();
-    if (document.getElementById("screen-game").classList.contains("active")) {
-      prepareGame();
-    }
+    refreshGameLanguage();
   }
 
   function setCountryLanguage(countryCode) {
@@ -431,6 +430,10 @@
     state.country = country.code;
     state.lang = country.lang;
     window.I18n.country = country.code;
+    if (state.user) {
+      state.user.lang = country.lang;
+      state.user.country = country.code;
+    }
     saveState();
     applyLanguage();
   }
@@ -718,6 +721,15 @@
     return state.mazes.find((maze) => maze.id === state.selectedMazeId) || null;
   }
 
+  function savedLanguagePreference() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+      return Boolean(saved && saved.lang && saved.country);
+    } catch (error) {
+      return false;
+    }
+  }
+
   function loadState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
@@ -787,7 +799,7 @@
     if (state.selectedRobotId && !state.robots.some((robot) => robot.id === state.selectedRobotId)) {
       state.selectedRobotId = null;
     }
-    if (state.user) {
+    if (state.user && !savedLanguagePreference()) {
       state.lang = state.user.lang || state.lang;
       state.country = state.user.country || state.country;
     }
@@ -1230,8 +1242,13 @@
     return Math.round(speedLerp(70, 14, 50));
   }
 
-  function setGameStatus(text, tone) {
-    const message = text || "";
+  let lastGameStatus = { key: "", vars: null, tone: "" };
+  let lastPrizeParts = [];
+  let lastSearchStats = null;
+
+  function setGameStatus(key, vars, tone) {
+    lastGameStatus = { key: key || "", vars: vars || null, tone: tone || "" };
+    const message = key ? t(key, vars) : "";
     els.gameStatus.textContent = message;
     els.gameStatus.hidden = !message;
     els.gameStatus.classList.toggle("near-exit", tone === "near");
@@ -1240,7 +1257,20 @@
     fitGameMaze();
   }
 
-  function setPrizeResult(message) {
+  function prizePartsText(parts) {
+    return (parts || [])
+      .map((part) => {
+        if (part.error) return dbErrorText(part.error);
+        if (part.raw != null) return part.raw;
+        if (part.reasonKey) return t(part.key, { reason: t(part.reasonKey) });
+        return t(part.key, part.vars);
+      })
+      .join(" ");
+  }
+
+  function setPrizeResult(parts) {
+    lastPrizeParts = Array.isArray(parts) ? parts : [];
+    const message = prizePartsText(lastPrizeParts);
     if (!message) {
       els.prizeResult.hidden = true;
       els.prizeResult.textContent = "";
@@ -1249,6 +1279,29 @@
       els.prizeResult.textContent = message;
     }
     fitGameMaze();
+  }
+
+  function refreshGameLanguage() {
+    if (!document.getElementById("screen-game").classList.contains("active")) return;
+    const robot = selectedRobot();
+    if (robot && els.gameIntro) {
+      els.gameIntro.hidden = false;
+      els.gameIntro.textContent = typeLabel(robot.type) + " " + robot.name;
+    }
+    if (!state.searching && els.gameAdBanner) renderBanner(els.gameAdBanner, robot);
+    if (lastSearchStats) {
+      updateSearchStats(lastSearchStats.steps, lastSearchStats.visited, lastSearchStats.dead);
+    } else if (els.searchStats) {
+      els.searchStats.textContent = t("searchIdle");
+    }
+    setGameStatus(lastGameStatus.key, lastGameStatus.vars, lastGameStatus.tone);
+    setPrizeResult(lastPrizeParts);
+    if (state.searching) setSearchButton("running");
+    else if (els.searchControls && els.searchControls.classList.contains("split")) setSearchButton("again");
+    else setSearchButton("start");
+    if (els.prizeClaimButton && !els.prizeClaimButton.hidden) {
+      els.prizeClaimButton.textContent = t("prizeClaim");
+    }
   }
 
   function viewportHeight() {
@@ -1365,6 +1418,7 @@
   }
 
   function updateSearchStats(stepCount, visited, deadEnds) {
+    lastSearchStats = { steps: stepCount, visited: visited, dead: deadEnds };
     els.searchStats.textContent = t("searchStats", {
       steps: stepCount,
       visited: visited,
@@ -1456,25 +1510,25 @@
     if (step.kind === "found") {
       searchRuntime.view.successPath = step.path.slice();
       drawSearchTrail();
-      setGameStatus(t("searchFound", { name: withSubject(selectedRobot().name) }), "ok");
+      setGameStatus("searchFound", { name: withSubject(selectedRobot().name) }, "ok");
       setSearchButton("again");
       if (state.user && state.user.role === "company") {
-        setPrizeResult(t("companyNoPrize"));
+        setPrizeResult([{ key: "companyNoPrize" }]);
         showPrizeClaimButton(false);
       } else if (!maze.solvable) {
-        setPrizeResult("");
+        setPrizeResult([]);
         showPrizeClaimButton(false);
       } else {
-        setPrizeResult(t("prizeClaimReady"));
+        setPrizeResult([{ key: "prizeClaimReady" }]);
         showPrizeClaimButton(true);
       }
       return;
     }
     searchRuntime.view.failed = true;
     drawSearchTrail();
-    setGameStatus(t("searchFail"), "fail");
+    setGameStatus("searchFail", null, "fail");
     setSearchButton("again");
-    setPrizeResult("");
+    setPrizeResult([]);
     showPrizeClaimButton(false);
   }
 
@@ -1505,11 +1559,11 @@
       return;
     }
     if (step.kind === "back") {
-      setGameStatus(t("searchDeadEnd", { name: robot.name }), "");
+      setGameStatus("searchDeadEnd", { name: robot.name }, "");
     } else if (nearExit(maze, [step.r, step.c])) {
-      setGameStatus(t("searchNearExit", { name: withSubject(robot.name) }), "near");
+      setGameStatus("searchNearExit", { name: withSubject(robot.name) }, "near");
     } else {
-      setGameStatus(t("searching", { name: withSubject(robot.name) }), "");
+      setGameStatus("searching", { name: withSubject(robot.name) }, "");
     }
 
     const to = [step.r, step.c];
@@ -1531,14 +1585,15 @@
     const maze = selectedMaze();
     const robot = selectedRobot();
     if (!maze || !robot) {
-      setGameStatus(t("pickMazeAndRobot"), "");
+      setGameStatus("pickMazeAndRobot", null, "");
       return;
     }
     stopSearch(false);
     const runId = searchRuntime.runId;
     state.searching = true;
     state.robotPos = maze.start.slice();
-    setPrizeResult("");
+    lastSearchStats = null;
+    setPrizeResult([]);
     showPrizeClaimButton(false);
     searchRuntime.view = {
       visited: {},
@@ -1552,7 +1607,7 @@
     drawSearchTrail();
     setSearchButton("running");
     startPromoRotation(robot);
-    setGameStatus(t("searching", { name: withSubject(robot.name) }), "");
+    setGameStatus("searching", { name: withSubject(robot.name) }, "");
     const steps = window.MazeEngine.buildSearchSteps(maze);
     updateSearchStats(1, 1, 0);
     searchRuntime.timer = window.setTimeout(function () {
@@ -1565,7 +1620,8 @@
     const maze = selectedMaze();
     const robot = selectedRobot();
     state.awardedThisRun = false;
-    setPrizeResult("");
+    lastSearchStats = null;
+    setPrizeResult([]);
     showPrizeClaimButton(false);
     renderBanner(els.gameAdBanner, robot);
     const logo = els.gameAdBanner.querySelector("img");
@@ -1576,7 +1632,7 @@
       els.gameMazeImage.removeAttribute("src");
       els.gameIntro.textContent = "";
       els.gameIntro.hidden = true;
-      setGameStatus(t("generatingMazes"), "");
+      setGameStatus("generatingMazes", null, "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
       setSearchButton("start");
@@ -1593,7 +1649,7 @@
       els.gameIntro.textContent = "";
     }
     if (!robot) {
-      setGameStatus(t("pickRobotOnSelect"), "");
+      setGameStatus("pickRobotOnSelect", null, "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
       setSearchButton("start");
@@ -1604,7 +1660,7 @@
     placeRobot();
     drawSearchTrail();
     els.searchStats.textContent = t("searchIdle");
-    setGameStatus("", "");
+    setGameStatus("", null, "");
     setSearchButton("start");
     window.requestAnimationFrame(fitGameMaze);
   }
@@ -1748,7 +1804,7 @@
   async function awardPrize(maze) {
     if (!maze.solvable || state.awardedThisRun) return;
     if (state.user && state.user.role === "company") {
-      setPrizeResult(t("companyNoPrize"));
+      setPrizeResult([{ key: "companyNoPrize" }]);
       return;
     }
     if (state.dbMode) {
@@ -1769,17 +1825,26 @@
           const amount = payload.prize ? payload.prize.amount : 0;
           const payout = payload.piPayout || {};
           if (payout.ok) {
-            setPrizeResult(t("prizePiPaid", { amount: localeNumber(amount), pi: localeNumber(payout.amount || 0) }));
+            setPrizeResult([{ key: "prizePiPaid", vars: { amount: localeNumber(amount), pi: localeNumber(payout.amount || 0) } }]);
+          } else if (payout.error === "pi_payout_unconfigured") {
+            setPrizeResult([
+              { key: "prizeSuccess", vars: { amount: localeNumber(amount) } },
+              { key: "prizePiPending", reasonKey: "prizePiUnconfigured" },
+            ]);
+          } else if (!payout.error) {
+            setPrizeResult([
+              { key: "prizeSuccess", vars: { amount: localeNumber(amount) } },
+              { key: "prizePiPending", reasonKey: "payFailed" },
+            ]);
           } else {
-            const reason =
-              payout.error === "pi_payout_unconfigured"
-                ? t("prizePiUnconfigured")
-                : payout.error || t("payFailed");
-            setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }) + " " + t("prizePiPending", { reason: reason }));
+            setPrizeResult([
+              { key: "prizeSuccess", vars: { amount: localeNumber(amount) } },
+              { key: "prizePiPending", vars: { reason: payout.error } },
+            ]);
           }
           showPrizeClaimButton(false);
         } catch (error) {
-          setPrizeResult(dbErrorText(error));
+          setPrizeResult([{ error: error }]);
           if (els.prizeClaimButton) els.prizeClaimButton.disabled = false;
         }
       })();
@@ -1789,20 +1854,20 @@
     }
     ensurePeriod();
     if (state.wonMazeIds.indexOf(maze.id) !== -1) {
-      setPrizeResult(t("prizeAlreadyPaid"));
+      setPrizeResult([{ key: "prizeAlreadyPaid" }]);
       return;
     }
     const remainUsd = dailyPrizeRemainingUsd();
     const remain = dailyPrizeRemaining();
     if (remainUsd <= 0 || remain <= 0) {
       state.awardedThisRun = true;
-      setPrizeResult(t("dailyPrizeExhausted"));
+      setPrizeResult([{ key: "dailyPrizeExhausted" }]);
       return;
     }
     const supplyRemain = wwcRemainingSupply();
     if (supplyRemain <= 0) {
       state.awardedThisRun = true;
-      setPrizeResult(t("wwcSupplyExhausted"));
+      setPrizeResult([{ key: "wwcSupplyExhausted" }]);
       return;
     }
     const amount = roundMoney(Math.min(prizePerWin() || remain, remain, supplyRemain));
@@ -1817,7 +1882,7 @@
     saveState();
     updateHeader();
     renderRankings();
-    setPrizeResult(t("prizeSuccess", { amount: localeNumber(amount) }));
+    setPrizeResult([{ key: "prizeSuccess", vars: { amount: localeNumber(amount) } }]);
     showPrizeClaimButton(false);
   }
 
@@ -1850,7 +1915,7 @@
     document.querySelectorAll("#loginRolePick button").forEach((button) => {
       button.addEventListener("click", () => setLoginRole(button.dataset.role));
     });
-    document.getElementById("loginCountryCode").addEventListener("change", (event) => {
+    document.getElementById("menuLanguage").addEventListener("change", (event) => {
       setCountryLanguage(event.currentTarget.value);
     });
     document.getElementById("loginRegistButton").addEventListener("click", () => showScreen("signup"));
@@ -1860,7 +1925,7 @@
       const identity = form.identity.value.trim();
       const role = form.role.value === "company" ? "company" : "member";
       const phone = form.phone.value.replace(/\D/g, "");
-      const country = window.I18n.countryByCode(form.countryCode.value);
+      const country = window.I18n.countryByCode(state.country || "KR");
       const notice = document.getElementById("loginNotice");
       if (!identity) {
         notice.textContent = t("idOrMail");

@@ -172,7 +172,8 @@ img.maze-image {
   gap: 2px;
 }
 
-.menu-list button {
+.menu-list button,
+.menu-language {
   width: 100%;
   text-align: left;
   border: 0;
@@ -183,6 +184,21 @@ img.maze-image {
   font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.menu-language {
+  display: grid;
+  gap: 4px;
+}
+
+.menu-language select {
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font: inherit;
 }
 
 .screen {
@@ -915,7 +931,8 @@ html[dir="rtl"] .side-menu.open {
   transform: translateX(0);
 }
 
-html[dir="rtl"] .menu-list button {
+html[dir="rtl"] .menu-list button,
+html[dir="rtl"] .menu-language {
   text-align: right;
 }
 

@@ -30,8 +30,10 @@
     <nav class="side-menu" id="sideMenu" aria-hidden="true">
       <h2 data-i18n="menu">메뉴</h2>
       <div class="menu-list">
-        <button type="button" data-screen="login" data-i18n="login">로그인</button>
-        <button type="button" data-screen="signup" data-i18n="signup">가입</button>
+        <label class="menu-language">
+          <span data-i18n="languageSelect">언어</span>
+          <select id="menuLanguage" data-i18n-aria="languageSelect" aria-label="언어"></select>
+        </label>
         <button type="button" data-screen="game" data-i18n="game">게임</button>
         <button type="button" data-screen="rank" data-i18n="rank">순위</button>
         <button type="button" data-screen="robots" data-i18n="robots">로봇선택</button>
@@ -79,15 +81,12 @@
             </label>
             <label>
               <span data-i18n="phoneShort">폰번</span>
-              <div class="phone-row">
-                <select name="countryCode" id="loginCountryCode" data-i18n-aria="countryCode" aria-label="국가번호"></select>
-                <input name="phone" id="loginPhone" type="tel" inputmode="numeric" required maxlength="15" data-i18n-placeholder="phonePlaceholder" placeholder="숫자만 입력" />
-              </div>
+              <input name="phone" id="loginPhone" type="tel" inputmode="numeric" required maxlength="15" data-i18n-placeholder="phonePlaceholder" placeholder="숫자만 입력" />
             </label>
             <button class="primary" type="submit" data-i18n="loginSubmit">로그인</button>
           </form>
           <p class="notice" id="loginNotice"></p>
-          <button class="login-regist" id="loginRegistButton" type="button">regist</button>
+          <button class="login-regist" id="loginRegistButton" type="button" data-i18n="regist">regist</button>
         </div>
       </section>
 
@@ -272,8 +271,8 @@
             <li data-i18n="help17">로봇이 미로를 찾아가는 과정은 화면에 모두 공개됩니다. 지나간 길, 막다른 길, 되돌아가는 길이 실시간으로 표시됩니다.</li>
             <li data-i18n="help15">미로 탈출에 성공하면 회원 ID와 상금이 기록되고 시간별 순위에 표시됩니다.</li>
             <li data-i18n="help16">회원, 로봇, 구독료, 상금, 순위는 Render PostgreSQL에 저장되며 HeidiSQL로 확인할 수 있습니다.</li>
-            <li data-i18n="help10">오른쪽 위 햄버거 버튼에서 가입, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Wallet, Help로 이동합니다.</li>
-            <li data-i18n="help11">첫 화면은 한국어입니다. 가입 시 휴대폰 국가번호를 고르면 화면 언어가 그 나라에 맞게 바뀝니다.</li>
+            <li data-i18n="help10">오른쪽 위 점 3개 버튼에서 언어, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Wallet, Help로 이동합니다.</li>
+            <li data-i18n="help11">첫 화면은 한국어입니다. 메뉴의 언어에서 국가를 고르면 앱 내용이 그 나라 언어로 표시됩니다.</li>
           </ol>
         </div>
       </section>
