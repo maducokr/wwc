@@ -896,6 +896,7 @@
     document.querySelectorAll(".screen").forEach((screen) => {
       screen.classList.toggle("active", screen.id === "screen-" + name);
     });
+    document.body.classList.toggle("home-view", name === "home");
     setMenu(false);
     if (name === "game") {
       if (!(arguments[1] && arguments[1].keepMaze && selectedMaze())) pickRandomMaze();

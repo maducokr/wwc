@@ -346,6 +346,29 @@ img.maze-image {
   display: block;
 }
 
+body.home-view {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--safe-top);
+  padding-bottom: var(--safe-bottom);
+}
+
+body.home-view .topbar {
+  position: relative;
+  height: auto;
+  min-height: var(--header-h);
+  padding-top: 0;
+  margin-top: auto;
+}
+
+body.home-view .app-shell {
+  min-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-bottom: auto;
+}
+
 .company-home-page .brand {
   grid-column: 1 / -1;
 }
