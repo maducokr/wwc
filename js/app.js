@@ -335,8 +335,17 @@
     return (state.user && state.user.walletAddress) || t("needWallet");
   }
 
+  function maskWalletAddress(address) {
+    const value = String(address || "").trim();
+    if (!value) return "";
+    if (value.length <= 8) return value;
+    return value.slice(0, 4) + "..." + value.slice(-4);
+  }
+
   function userDisplayName() {
     if (!state.user) return t("guest");
+    const maskedWallet = maskWalletAddress(state.user.walletAddress);
+    if (maskedWallet) return maskedWallet;
     if (state.user.role === "company") return state.user.name;
     return state.user.piId || state.user.name;
   }
@@ -1792,6 +1801,7 @@
     const record = {
       id: Date.now() + "-" + maze.id,
       memberId: memberIdOf(state.user),
+      walletAddress: (state.user && state.user.walletAddress) || "",
       prize: roundMoney(amount),
       robotModel: robot.name,
       mazeId: maze.id,
@@ -1810,12 +1820,14 @@
       if (!members[key]) {
         members[key] = {
           memberId: key,
+          walletAddress: record.walletAddress || "",
           prize: 0,
           wins: 0,
           firstAt: record.at,
         };
       }
       const row = members[key];
+      if (!row.walletAddress && record.walletAddress) row.walletAddress = record.walletAddress;
       row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
       row.wins += 1;
       if (record.at && record.at < row.firstAt) row.firstAt = record.at;
@@ -1836,7 +1848,7 @@
       '<div class="rank-row"><b class="rank-place">' +
       row.rank +
       "</b><strong>" +
-      escapeHtml(memberLabel(row.memberId)) +
+      escapeHtml(maskWalletAddress(row.walletAddress) || memberLabel(row.memberId)) +
       "</strong><span>" +
       t("rankPrize", { amount: wwcRankAmount(row.prize) }) +
       "</span></div>"
