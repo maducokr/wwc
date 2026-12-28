@@ -29,13 +29,22 @@
     return "https://" + raw;
   }
 
+  function isPiAppAddress(value) {
+    try {
+      return /\.pinet\.com$/i.test(new URL(value).hostname);
+    } catch (error) {
+      return false;
+    }
+  }
+
   function render(company) {
     const homepage = externalHomepage(company.homepage);
-    document.title = company.name + " 홈페이지";
+    const piApp = homepage && isPiAppAddress(homepage);
+    document.title = company.name + (piApp ? " Pi 앱" : " 홈페이지");
     document.getElementById("companyHomeName").textContent = company.name;
-    document.getElementById("companyHomeAddress").textContent = homepage || "제조회사 홈페이지";
+    document.getElementById("companyHomeAddress").textContent = homepage || (piApp ? "Pi 앱주소" : "제조회사 홈페이지");
     document.getElementById("companyHomeTitle").textContent = company.name;
-    document.getElementById("companyHomeLead").textContent = company.name + " 공식 홈페이지입니다.";
+    document.getElementById("companyHomeLead").textContent = company.name + (piApp ? " Pi 앱입니다." : " 공식 홈페이지입니다.");
     document.getElementById("companyHomeUrl").textContent = homepage || window.location.href;
     document.getElementById("companyHomeLogo").src = logoUrl(company);
     document.getElementById("companyHomeLogo").alt = company.name + " 로고";
@@ -45,8 +54,14 @@
     if (homepage) {
       open.hidden = false;
       open.href = homepage;
-      site.hidden = false;
-      frame.src = homepage;
+      open.textContent = piApp ? "Pi 앱 열기" : "홈페이지 열기";
+      if (piApp) {
+        site.hidden = true;
+        frame.removeAttribute("src");
+      } else {
+        site.hidden = false;
+        frame.src = homepage;
+      }
     }
   }
 

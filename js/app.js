@@ -831,6 +831,7 @@
     if (error && error.code === "payment_cancelled") return t("payCancelled");
     if (error && error.code === "payment_required") return t("paymentRequired");
     if (error && error.code === "subscription_required") return t("registerNeedPay");
+    if (error && error.code === "invalid_pi_app") return t("piAppAddressInvalid");
     if (error && error.code === "pi_api_key_missing") return t("piApiKeyMissing");
     if (error && error.message === "pi_payment_unavailable") return t("payNeedPiBrowser");
     if (error && (error.code === "payment_failed" || error.code === "payment_approve_failed" || error.code === "payment_complete_failed")) {
@@ -1088,6 +1089,19 @@
       "</p></div>";
     bindRobotCardPress(button, robot, !!allowHomepage);
     return button;
+  }
+
+  function normalizePiAppAddress(value) {
+    let raw = String(value || "").trim();
+    if (!raw) return "";
+    if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+    try {
+      const url = new URL(raw);
+      if (!/\.pinet\.com$/i.test(url.hostname)) return null;
+      return "https://" + url.hostname.toLowerCase();
+    } catch (error) {
+      return null;
+    }
   }
 
   function companyHomepage(company) {
@@ -2127,14 +2141,19 @@
       const form = event.currentTarget;
       const notice = document.getElementById("registerNotice");
       try {
+        const companyName = form.company.value.trim();
+        const robotName = form.name.value.trim();
+        const piAppAddress = normalizePiAppAddress(form.homepage ? form.homepage.value : "");
+        if (piAppAddress === null) {
+          notice.textContent = t("piAppAddressInvalid");
+          return;
+        }
         if (state.dbMode && !state.subscribed) {
           notice.textContent = t("registerNeedPay");
           return;
         }
         const promoImages = await promoImagesFromFiles(form.image.files);
         const imageUrl = promoImages[0];
-        const companyName = form.company.value.trim();
-        const robotName = form.name.value.trim();
         if (state.dbMode) {
           applyRemoteState(
             await window.RoboApi.registerRobot({
@@ -2144,7 +2163,7 @@
               color: form.color.value,
               imageUrl: imageUrl,
               promoImages: promoImages,
-              homepage: form.homepage ? form.homepage.value.trim() : "",
+              homepage: piAppAddress,
             })
           );
           saveState();
@@ -2164,12 +2183,12 @@
             name: companyName,
             short: companyName.slice(0, 8).toUpperCase(),
             color: form.color.value,
-            homepage: form.homepage ? form.homepage.value.trim() : "",
+            homepage: piAppAddress,
           };
           state.companies.push(company);
           createdCompany = true;
-        } else if (form.homepage && form.homepage.value.trim()) {
-          company.homepage = form.homepage.value.trim();
+        } else if (piAppAddress) {
+          company.homepage = piAppAddress;
         }
         const previousRobots = state.robots.map((item) => Object.assign({}, item));
         const robot = placeRegisteredRobot({

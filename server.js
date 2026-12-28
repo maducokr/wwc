@@ -255,7 +255,10 @@ app.post("/api/robots", async (req, res) => {
   const color = /^#[0-9a-fA-F]{6}$/.test(body.color || "") ? body.color : "#1f6feb";
   const promoImages = promoImagesFromBody(body);
   const imageUrl = promoImages[0] || "";
-  const homepage = text(body.homepage, 120);
+  const homepage = normalizePiAppAddress(body.homepage);
+  if (homepage === null) {
+    return res.status(400).json({ error: "invalid_pi_app" });
+  }
   if (!companyName || !model || !imageUrl.startsWith("data:image/")) {
     return res.status(400).json({ error: "invalid_robot" });
   }
@@ -1268,6 +1271,19 @@ function pad2(value) {
 
 function text(value, max) {
   return String(value || "").trim().slice(0, max);
+}
+
+function normalizePiAppAddress(value) {
+  let raw = text(value, 120);
+  if (!raw) return "";
+  if (!/^https?:\/\//i.test(raw)) raw = "https://" + raw;
+  try {
+    const url = new URL(raw);
+    if (!/\.pinet\.com$/i.test(url.hostname)) return null;
+    return "https://" + url.hostname.toLowerCase();
+  } catch (error) {
+    return null;
+  }
 }
 
 function parsePromoImages(value, fallback) {
