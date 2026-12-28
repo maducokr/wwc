@@ -1104,37 +1104,96 @@
     }
   }
 
-  function companyHomepage(company) {
-    return "company.html?id=" + encodeURIComponent((company && company.id) || "custom");
+  function piAppName(company) {
+    const address = normalizePiAppAddress(company && company.homepage);
+    if (!address) return "";
+    try {
+      return new URL(address).hostname.replace(/\.pinet\.com$/i, "");
+    } catch (error) {
+      return "";
+    }
   }
 
-  function openCompanyHomepage(robot) {
-    const company = companyOf(robot);
-    window.location.assign(companyHomepage(company));
+  function showHomeNotice(message) {
+    if (els.homeRobotNotice) els.homeRobotNotice.textContent = message;
+  }
+
+  async function copyTextToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (error) {}
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "0";
+    area.style.left = "0";
+    area.style.width = "1px";
+    area.style.height = "1px";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, area.value.length);
+    let copied = false;
+    try {
+      copied = document.execCommand("copy");
+    } catch (error) {
+      copied = false;
+    }
+    document.body.removeChild(area);
+    return copied;
+  }
+
+  async function copyPiAppName(robot) {
+    const name = piAppName(companyOf(robot));
+    if (!name) {
+      showHomeNotice(t("piAppNameMissing"));
+      return false;
+    }
+    const copied = await copyTextToClipboard(name);
+    showHomeNotice(t(copied ? "piAppNameCopied" : "piAppNameCopyFailed"));
+    return copied;
   }
 
   function bindRobotCardPress(button, robot, allowHomepage) {
     let timer = 0;
     let opened = false;
+    let startedAt = 0;
     const clearTimer = () => {
       if (timer) window.clearTimeout(timer);
       timer = 0;
     };
+    const finishLongPress = () => {
+      const marquee = button.closest(".robot-marquee");
+      if (marquee && marquee.dataset.dragged === "1") return;
+      opened = true;
+      copyPiAppName(robot);
+    };
     button.addEventListener("pointerdown", (event) => {
       if (!allowHomepage || event.button) return;
       opened = false;
+      startedAt = Date.now();
       clearTimer();
+      if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
       timer = window.setTimeout(() => {
         timer = 0;
-        const marquee = button.closest(".robot-marquee");
-        if (marquee && marquee.dataset.dragged === "1") return;
-        opened = true;
-        openCompanyHomepage(robot);
+        finishLongPress();
       }, 3000);
     });
-    button.addEventListener("pointerup", clearTimer);
-    button.addEventListener("pointercancel", clearTimer);
-    button.addEventListener("pointerleave", clearTimer);
+    button.addEventListener("pointerup", () => {
+      const held = startedAt && Date.now() - startedAt >= 3000;
+      clearTimer();
+      startedAt = 0;
+      if (held) finishLongPress();
+    });
+    button.addEventListener("pointercancel", () => {
+      clearTimer();
+      startedAt = 0;
+    });
     button.addEventListener("click", (event) => {
       const marquee = button.closest(".robot-marquee");
       if (marquee && marquee.dataset.dragged === "1") {
