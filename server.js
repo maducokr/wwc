@@ -9,6 +9,9 @@ loadEnvFile();
 const PORT = Number(process.env.PORT) || 10000;
 const ROOT = __dirname;
 const PI_API_BASE = "https://api.minepi.com/v2";
+const PI_PRODUCTION_VALIDATION_HOSTS = new Set(["fourhz-1.onrender.com"]);
+const PI_PRODUCTION_VALIDATION_KEY =
+  "c606a5518774142b0d6030258a7d66bab01ebaaba10acf297158884dde1d1e2a8a2eb43c50e3f203c082275006f96a9403f243d6c894949d209c22bddd9a1afe";
 const FALLBACK_PI_USD = 0.0544;
 const DAILY_PRIZE_RATE = 0.01;
 const PRIZE_MAZE_COUNT = 30;
@@ -562,6 +565,17 @@ app.use((req, res, next) => {
 });
 app.use("/css", express.static(path.join(ROOT, "css")));
 app.use("/js", express.static(path.join(ROOT, "js")));
+app.get("/validation-key.txt", (req, res) => {
+  const host = String(req.get("x-forwarded-host") || req.get("host") || "")
+    .split(",")[0]
+    .trim()
+    .replace(/:\d+$/, "")
+    .toLowerCase();
+  const key = PI_PRODUCTION_VALIDATION_HOSTS.has(host)
+    ? PI_PRODUCTION_VALIDATION_KEY
+    : fs.readFileSync(path.join(ROOT, "public", "validation-key.txt"), "utf8").trim();
+  res.type("text/plain").send(key + "\n");
+});
 app.use(express.static(path.join(ROOT, "public")));
 app.get(["/", "/index.html"], (_req, res) => {
   res.sendFile(path.join(ROOT, "index.html"));
