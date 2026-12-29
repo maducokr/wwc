@@ -96,7 +96,7 @@ img.maze-image {
 }
 
 .brand strong {
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.03em;
 }
@@ -696,6 +696,7 @@ body.home-view .app-shell {
 
 #screen-home .home-marquee-head h2 {
   margin: 0 0 2px;
+  font-size: 20px;
 }
 
 #screen-home .robot-marquee {
@@ -730,7 +731,7 @@ body.home-view .app-shell {
 
 #screen-home .hero h1 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: 20px;
 }
 
 #screen-home .stats {
