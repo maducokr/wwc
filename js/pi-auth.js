@@ -104,10 +104,15 @@
     });
   }
 
+  function usePiSandbox() {
+    const host = String(window.location.hostname || "").toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".local");
+  }
+
   function init() {
     if (initPromise) return initPromise;
     initPromise = waitForSdk(8000)
-      .then((Pi) => Pi.init({ version: "2.0" }))
+      .then((Pi) => Pi.init({ version: "2.0", sandbox: usePiSandbox() }))
       .then(() => true)
       .catch((error) => {
         initPromise = null;
