@@ -974,6 +974,10 @@ html[dir="rtl"] .help-list {
   padding-right: 18px;
 }
 
+html[dir="rtl"] .guide-block h2 {
+  text-align: center;
+}
+
 .form input[type="file"] {
   padding: 10px;
 }
@@ -1218,6 +1222,17 @@ html[dir="rtl"] .help-list {
   line-height: 1.65;
   font-size: 13px;
   color: #333333;
+}
+
+.guide-block {
+  margin-top: 12px;
+}
+
+.guide-block h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
 }
 
 .notice {

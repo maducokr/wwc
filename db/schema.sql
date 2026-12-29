@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
   privacy_consent BOOLEAN NOT NULL DEFAULT FALSE,
   coin TEXT NOT NULL,
   wallet_wwc NUMERIC(18, 4) NOT NULL DEFAULT 0,
+  game_unlocked BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
@@ -98,9 +99,29 @@ CREATE TABLE IF NOT EXISTS pi_payments (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS game_fee_records (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  maze_id INTEGER,
+  robot_id TEXT NOT NULL DEFAULT '',
+  amount NUMERIC(18, 4) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS wwc_deposits (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount NUMERIC(18, 4) NOT NULL,
+  txid TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE INDEX IF NOT EXISTS success_records_created_at_idx ON success_records (created_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS pi_payments_user_id_idx ON pi_payments (user_id);
+CREATE INDEX IF NOT EXISTS game_fee_records_user_id_idx ON game_fee_records (user_id);
+CREATE INDEX IF NOT EXISTS wwc_deposits_user_id_idx ON wwc_deposits (user_id);
 
 INSERT INTO platform_state (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 

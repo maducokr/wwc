@@ -54,6 +54,12 @@
     prize: function (body) {
       return request("/api/prize", { method: "POST", body: JSON.stringify(body) });
     },
+    startGame: function (body) {
+      return request("/api/game/start", { method: "POST", body: JSON.stringify(body) });
+    },
+    depositWwc: function (body) {
+      return request("/api/wwc/deposit", { method: "POST", body: JSON.stringify(body || {}) });
+    },
     approvePayment: function (body) {
       return request("/api/payments/approve", { method: "POST", body: JSON.stringify(body) });
     },

@@ -74,6 +74,7 @@
     lang: "ko",
     country: "KR",
     dbMode: false,
+    gameFee: { enabled: false, minWwc: 1, feeWwc: 0.13, unlocked: false, dexReady: false },
   };
 
   function t(key, vars) {
@@ -105,6 +106,7 @@
     gameRobotImage: document.getElementById("gameRobotImage"),
     robotToken: document.getElementById("robotToken"),
     gameStatus: document.getElementById("gameStatus"),
+    gameFeeNotice: document.getElementById("gameFeeNotice"),
     gameIntro: document.getElementById("gameIntro"),
     prizeResult: document.getElementById("prizeResult"),
     prizeClaimButton: document.getElementById("prizeClaimButton"),
@@ -793,6 +795,7 @@
       state.user.name = state.user.piId;
     }
     state.wallet = Number(payload.wallet) || 0;
+    state.gameFee = payload.gameFee || { enabled: false, minWwc: 1, feeWwc: 0.13, unlocked: false, dexReady: false };
     state.subscribed = Boolean(payload.subscribed);
     state.wwcIssued = Number(payload.wwcIssued) || 0;
     state.dailyDate = payload.dailyDate || "";
@@ -837,6 +840,10 @@
     if (error && error.code === "daily_exhausted") return t("dailyPrizeExhausted");
     if (error && error.code === "supply_exhausted") return t("wwcSupplyExhausted");
     if (error && error.code === "company_no_prize") return t("companyNoPrize");
+    if (error && error.code === "wwc_deposit_required") return t("wwcDepositRequired", { min: wwcAmount(state.gameFee.minWwc || 1) });
+    if (error && error.code === "wwc_fee_insufficient") return t("wwcFeeInsufficient", { fee: wwcAmount(state.gameFee.feeWwc || 0.13) });
+    if (error && error.code === "dex_wwc_not_ready") return t("dexWwcNotReady");
+    if (error && error.code === "login_required") return t("loginFailed");
     if (error && error.code === "payment_cancelled") return t("payCancelled");
     if (error && error.code === "payment_required") return t("paymentRequired");
     if (error && error.code === "subscription_required") return t("registerNeedPay");
@@ -920,6 +927,7 @@
     if (els.statDailyPrize) els.statDailyPrize.textContent = wwcAmount(dailyPrizeBudget());
     els.statWallet.textContent = wwcAmount(state.wallet);
     renderCoinRow();
+    renderGameFeeNotice();
   }
 
   function renderCoinRow() {
@@ -930,12 +938,40 @@
       "</strong></div>";
   }
 
+  function renderGameFeeNotice() {
+    if (!els.gameFeeNotice) return;
+    if (!state.gameFee || !state.gameFee.enabled) {
+      els.gameFeeNotice.hidden = true;
+      els.gameFeeNotice.textContent = "";
+      return;
+    }
+    els.gameFeeNotice.hidden = false;
+    els.gameFeeNotice.textContent = t("gameFeeNotice", {
+      min: wwcAmount(state.gameFee.minWwc || 1),
+      fee: wwcAmount(state.gameFee.feeWwc || 0.13),
+      wallet: wwcAmount(state.wallet),
+    });
+  }
+
   function renderWallets() {
     if (!els.walletPanel) return;
+    const feeNote =
+      state.gameFee && state.gameFee.enabled
+        ? t("walletGameFeeNote", {
+            min: wwcAmount(state.gameFee.minWwc || 1),
+            fee: wwcAmount(state.gameFee.feeWwc || 0.13),
+            wallet: wwcAmount(state.wallet),
+          })
+        : t("walletMineNote");
     els.walletPanel.innerHTML =
-      walletBox(t("walletMine"), currentUserWallet(), t("walletMineNote")) +
+      walletBox(t("walletMine"), currentUserWallet(), feeNote) +
       walletBox(t("walletPlatformReceive") + " · Pi", PLATFORM_WALLETS.piReceive, t("walletPlatformReceiveNote")) +
-      walletBox(t("walletPlatformPay") + " · WWC", PLATFORM_WALLETS.wwcPay, t("walletPlatformPayNote"));
+      walletBox(t("walletPlatformPay") + " · WWC", PLATFORM_WALLETS.wwcPay, t("walletPlatformPayNote")) +
+      (state.gameFee && state.gameFee.enabled
+        ? '<p class="notice" id="wwcDepositNotice">' +
+          escapeHtml(state.gameFee.dexReady ? t("wwcDepositReady") : t("dexWwcNotReady")) +
+          "</p>"
+        : "");
   }
 
   function renderPayWallets() {
@@ -1664,12 +1700,27 @@
     animateRobotMove(from, to, searchDelay(), runId, afterMove);
   }
 
-  function startSearch() {
+  async function startSearch() {
     const maze = selectedMaze();
     const robot = selectedRobot();
     if (!maze || !robot) {
       setGameStatus("pickMazeAndRobot", null, "");
       return;
+    }
+    if (state.dbMode) {
+      els.startSearchButton.disabled = true;
+      try {
+        applyRemoteState(await window.RoboApi.startGame({ mazeId: maze.id, robotId: robot.id }));
+        updateHeader();
+        renderWallets();
+      } catch (error) {
+        setGameStatus("", null, "");
+        els.gameStatus.hidden = false;
+        els.gameStatus.textContent = dbErrorText(error);
+        els.gameStatus.classList.add("search-fail");
+        setSearchButton("start");
+        return;
+      }
     }
     stopSearch(false);
     const runId = searchRuntime.runId;

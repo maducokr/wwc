@@ -20,6 +20,8 @@ const FALLBACK_USD_KRW = 1335.4;
 const WWC_TOTAL_SUPPLY = 200005000;
 const WWC_START_PRICE_USD = 1;
 const WWC_PRICE_ISSUE_UNIT = 100;
+const WWC_GAME_MIN = 1;
+const WWC_GAME_FEE = 0.13;
 const DEFAULT_COMPANIES = [
   { id: "hanbit", name: "한빛로보틱스" },
   { id: "nebal", name: "네발로보" },
@@ -434,6 +436,80 @@ app.post("/api/subscribe", async (req, res) => {
   }
 });
 
+app.post("/api/game/start", async (req, res) => {
+  const body = req.body || {};
+  const mazeId = Number(body.mazeId);
+  const robotId = text(body.robotId, 80);
+  if (!Number.isInteger(mazeId) || mazeId < 1 || !robotId) {
+    return res.status(400).json({ error: "invalid_game" });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const user = await userFromRequest(req, client);
+    if (!user) {
+      await client.query("ROLLBACK");
+      return res.status(401).json({ error: "login_required" });
+    }
+
+    if (!gameFeeEnabled()) {
+      await client.query("COMMIT");
+      return res.json(await bootstrapPayload(user));
+    }
+
+    const locked = (
+      await client.query("SELECT * FROM users WHERE id = $1 FOR UPDATE", [user.id])
+    ).rows[0];
+    const balance = Number(locked.wallet_wwc || 0);
+    const unlocked = Boolean(locked.game_unlocked) || balance >= WWC_GAME_MIN;
+    if (!unlocked) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "wwc_deposit_required" });
+    }
+    if (balance < WWC_GAME_FEE) {
+      await client.query("ROLLBACK");
+      return res.status(409).json({ error: "wwc_fee_insufficient" });
+    }
+
+    await client.query(
+      `UPDATE users
+       SET wallet_wwc = wallet_wwc - $2,
+           game_unlocked = TRUE
+       WHERE id = $1`,
+      [user.id, WWC_GAME_FEE]
+    );
+    await client.query(
+      `INSERT INTO game_fee_records (id, user_id, maze_id, robot_id, amount)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [crypto.randomUUID(), user.id, mazeId, robotId, WWC_GAME_FEE]
+    );
+    await client.query("COMMIT");
+    const freshUser = (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0];
+    const payload = await bootstrapPayload(freshUser);
+    payload.gameFeeCharged = WWC_GAME_FEE;
+    res.json(payload);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    sendError(res, error);
+  } finally {
+    client.release();
+  }
+});
+
+app.post("/api/wwc/deposit", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: "login_required" });
+    if (!wwcDexReady()) {
+      return res.status(409).json({ error: "dex_wwc_not_ready" });
+    }
+    return res.status(409).json({ error: "dex_wwc_verify_unavailable" });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
 app.post("/api/prize", async (req, res) => {
   const body = req.body || {};
   const mazeId = Number(body.mazeId);
@@ -615,6 +691,7 @@ async function start() {
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS homepage TEXT NOT NULL DEFAULT ''");
   await pool.query("ALTER TABLE robots ADD COLUMN IF NOT EXISTS promo_images TEXT NOT NULL DEFAULT '[]'");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_consent BOOLEAN NOT NULL DEFAULT FALSE");
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS game_unlocked BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query(`
     CREATE TABLE IF NOT EXISTS pi_payments (
       id TEXT PRIMARY KEY,
@@ -765,6 +842,13 @@ async function bootstrapPayload(user) {
     db: true,
     user: user ? publicUser(user) : null,
     wallet: user ? Number(user.wallet_wwc) : 0,
+    gameFee: {
+      enabled: gameFeeEnabled(),
+      minWwc: WWC_GAME_MIN,
+      feeWwc: WWC_GAME_FEE,
+      unlocked: user ? Boolean(user.game_unlocked) || Number(user.wallet_wwc) >= WWC_GAME_MIN : false,
+      dexReady: wwcDexReady(),
+    },
     subscribed: await userHasPaidSubscription(user),
     wwcIssued: Number(state.wwc_issued),
     dailyDate: state.daily_date,
@@ -933,6 +1017,18 @@ function publicUser(user) {
     phone: user.phone,
     lang: user.lang,
   };
+}
+
+function envFlag(name) {
+  return String(process.env[name] || "").trim().toLowerCase() === "true";
+}
+
+function gameFeeEnabled() {
+  return envFlag("WWC_GAME_FEE_ENABLED");
+}
+
+function wwcDexReady() {
+  return envFlag("WWC_DEX_READY");
 }
 
 function piApiKey() {

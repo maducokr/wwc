@@ -40,6 +40,7 @@
         <button type="button" data-screen="subscribe" data-i18n="subscribe">구독료결제</button>
         <button type="button" data-screen="register" data-i18n="register">로봇등록</button>
         <button type="button" data-screen="wallet" data-i18n="walletMenu">Wallet</button>
+        <button type="button" data-screen="guide" data-i18n="guideMenu">사용방법</button>
         <button type="button" data-screen="help" data-i18n="help">Help</button>
       </div>
     </nav>
@@ -150,6 +151,7 @@
               <span class="legend-dead" data-i18n="legendDead">막다른 길</span>
             </p>
           </div>
+          <p class="notice" id="gameFeeNotice" hidden></p>
           <p class="status-line" id="gameStatus" hidden></p>
           <div class="prize-result" id="prizeResult" hidden></div>
           <div class="search-controls" id="searchControls">
@@ -252,6 +254,43 @@
         </div>
       </section>
 
+      <section class="screen" id="screen-guide">
+        <div class="card">
+          <h1 data-i18n="guideMenu">사용방법</h1>
+          <p class="muted" data-i18n="guideIntro">로그인한 뒤 오른쪽 위 점 3개 메뉴에서 화면을 이동합니다. 아래 안내는 일반 이용자와 로봇 제작자를 나눕니다.</p>
+        </div>
+        <div class="card guide-block">
+          <h2 data-i18n="guideUserTitle">일반 이용자</h2>
+          <ol class="help-list">
+            <li data-i18n="guideUser1">regist에서 일반 회원으로 가입합니다. Pi ID or mail address, 휴대폰 번호, WWC 지갑 주소를 넣고 개인정보 제공에 동의합니다.</li>
+            <li data-i18n="guideUser2">로그인 화면에서 회원을 고르고 ID or mail Address와 폰번으로 들어갑니다.</li>
+            <li data-i18n="guideUser3">홈 또는 로봇선택에서 로봇을 고른 뒤, 메뉴의 게임으로 들어가 미로 게임에 입장합니다.</li>
+            <li data-i18n="guideUser4">미로 게임에 들어가려면 WWC 지갑에 1 WWC가 있어야 합니다. Pi DEX와 WWC 토큰이 발행되기 전에는 이 입금 없이 테스트합니다.</li>
+            <li data-i18n="guideUser5">게임을 시작할 때마다 게임비 0.13 WWC가 지갑에서 차감됩니다. 발행 전 테스트에서는 차감되지 않습니다.</li>
+            <li data-i18n="guideUser6">미로 찾기 시작을 누르면 로봇이 길을 찾습니다. 출구까지 길이 이어진 미로에서 로봇이 출구에 도착하면 탈출입니다. 미로 3000개 중 10%만 탈출할 수 있습니다.</li>
+            <li data-i18n="guideUser7">미로 게임을 선택한 이용자가 게임을 진행하는 동안, 로봇 제작자가 올린 홍보 이미지 최대 5장이 게임이 끝날 때까지 5초 간격으로 한 장씩 보입니다. 지나간 길, 막다른 길, 되돌아가는 길도 화면에 보입니다.</li>
+            <li data-i18n="guideUser8">탈출에 성공하면 상금 받기를 누릅니다. 일반 회원만 WWC 상금을 받고, 같은 미로 상금은 한 번만 지급됩니다.</li>
+            <li data-i18n="guideUser9">하루 상금은 월 구독료 총액의 1%이며, 성공 기록은 시간별 순위와 우수 회원·로봇에 표시됩니다.</li>
+            <li data-i18n="guideUser10">Wallet에서 내 지갑 주소와 플랫폼 지갑 주소를 확인합니다. 메뉴의 언어에서 국가를 고르면 앱 언어가 바뀝니다.</li>
+            <li data-i18n="guideUser11">로봇 제작자가 로봇 사진을 등록할 때는 매월 구독료 30만원을 Pi로 내야 합니다.</li>
+          </ol>
+        </div>
+        <div class="card guide-block">
+          <h2 data-i18n="guideMakerTitle">로봇 제작자</h2>
+          <ol class="help-list">
+            <li data-i18n="guideMaker1">regist에서 로봇 회사 계정을 만듭니다. KYB ID or mail address, 회사 홈페이지, 휴대폰 번호, Pi 지갑 주소를 넣고 개인정보 제공에 동의합니다.</li>
+            <li data-i18n="guideMaker2">로그인 화면에서 로봇기업을 고르고 ID or mail Address와 폰번으로 들어갑니다.</li>
+            <li data-i18n="guideMaker3">구독료결제에서 회사명과 지갑 주소를 확인한 뒤 월 구독료 30만원을 Pi로 결제합니다.</li>
+            <li data-i18n="guideMaker4">로봇 사진을 등록하려면 먼저 월 구독료 30만원을 Pi로 내야 합니다. 결제한 뒤 로봇등록에서 제조회사, Pi 앱주소, 로봇모델명, 홍보 이미지 최대 5장, 로봇 종류, 로고 색상을 넣습니다.</li>
+            <li data-i18n="guideMaker5">홍보 이미지는 휴대폰 갤러리에서 고르며 512 × 512 픽셀로 저장됩니다. 로봇 종류에는 기타로봇도 있습니다. 올린 사진은 그 로봇을 고른 이용자가 미로 게임을 하는 동안 최대 5장이 게임이 끝날 때까지 5초 간격으로 한 장씩 보입니다.</li>
+            <li data-i18n="guideMaker6">등록한 로봇은 로봇선택과 홈 화면에 나타나 이용자가 게임에 고를 수 있습니다.</li>
+            <li data-i18n="guideMaker7">로봇 회사도 게임에 참여할 수 있습니다. 로봇을 고른 뒤 게임에서 미로 찾기를 시작하면 됩니다. 미로 상금은 일반 회원에게만 지급됩니다.</li>
+            <li data-i18n="guideMaker8">회사도 게임에 들어가려면 WWC 지갑에 1 WWC가 있어야 하고, 1회 게임비는 0.13 WWC입니다. Pi DEX와 WWC 토큰이 발행되기 전에는 게임비 없이 테스트합니다.</li>
+            <li data-i18n="guideMaker9">Wallet에서 회사 지갑과 플랫폼 수납 지갑을 확인합니다. 구독료는 Pi로만 냅니다.</li>
+          </ol>
+        </div>
+      </section>
+
       <section class="screen" id="screen-help">
         <div class="card">
           <h1 data-i18n="help">Help</h1>
@@ -271,7 +310,7 @@
             <li data-i18n="help17">로봇이 미로를 찾아가는 과정은 화면에 모두 공개됩니다. 지나간 길, 막다른 길, 되돌아가는 길이 실시간으로 표시됩니다.</li>
             <li data-i18n="help15">미로 탈출에 성공하면 회원 ID와 상금이 기록되고 시간별 순위에 표시됩니다.</li>
             <li data-i18n="help16">회원, 로봇, 구독료, 상금, 순위는 Render PostgreSQL에 저장되며 HeidiSQL로 확인할 수 있습니다.</li>
-            <li data-i18n="help10">오른쪽 위 점 3개 버튼에서 언어, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Wallet, Help로 이동합니다.</li>
+            <li data-i18n="help10">오른쪽 위 점 3개 버튼에서 언어, 게임, 순위, 로봇선택, 구독료결제, 로봇등록, Wallet, 사용방법, Help로 이동합니다.</li>
             <li data-i18n="help11">첫 화면은 한국어입니다. 메뉴의 언어에서 국가를 고르면 앱 내용이 그 나라 언어로 표시됩니다.</li>
           </ol>
         </div>
