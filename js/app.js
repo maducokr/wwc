@@ -2099,6 +2099,10 @@
               phone: phone,
             })
           );
+          if (window.PiAuth && window.PiAuth.completeIncompletePayment) {
+            const recovered = await window.PiAuth.completeIncompletePayment();
+            if (recovered && recovered.user) applyRemoteState(recovered);
+          }
         } else if (
           state.user &&
           state.user.role === role &&

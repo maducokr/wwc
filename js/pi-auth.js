@@ -79,7 +79,9 @@
       paymentId: current.identifier,
       txid: current.transaction && current.transaction.txid ? current.transaction.txid : "",
     });
-    pendingIncompletePayment = null;
+    if (payload && (payload.paymentCompleted || payload.paymentCancelled)) {
+      pendingIncompletePayment = null;
+    }
     return payload;
   }
 
@@ -130,21 +132,21 @@
       throw new Error("pi_app_login_unavailable");
     }
     const appSession = await window.RoboApi.piLogin(access);
-    const studio = storeSession({
-      sessionToken: appSession && appSession.piSessionToken,
-      user: appSession && appSession.piUser,
-    });
-    if (!studio.sessionToken) {
+    if (!appSession || !appSession.token) {
       throw new Error("pi_session_token_missing");
     }
-    if (appSession && appSession.token && window.RoboApi.setToken) {
+    const studio = storeSession({
+      sessionToken: appSession.piSessionToken || appSession.token,
+      user: appSession.piUser,
+    });
+    if (window.RoboApi.setToken) {
       window.RoboApi.setToken(appSession.token);
     }
-    await completeIncompletePayment(pendingIncompletePayment);
+    const recovered = await completeIncompletePayment(pendingIncompletePayment);
     return {
       sessionToken: studio.sessionToken,
       user: studio.user,
-      appSession: appSession,
+      appSession: recovered && recovered.user ? recovered : appSession,
     };
   }
 

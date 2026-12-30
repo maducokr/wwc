@@ -127,14 +127,14 @@ app.post("/api/pi-login", async (req, res) => {
   }
 
   try {
-    const studio = await loginWithAppStudio(accessToken);
-    const user = await findOrCreatePiUser(studio.user);
+    const piUser = await verifyPiAccessToken(accessToken);
+    const user = await findOrCreatePiUser(piUser);
     const token = crypto.randomBytes(32).toString("hex");
     await pool.query("INSERT INTO sessions (token, user_id) VALUES ($1, $2)", [token, user.id]);
     const payload = await bootstrapPayload(user);
     payload.token = token;
-    payload.piSessionToken = studio.sessionToken;
-    payload.piUser = studio.user;
+    payload.piSessionToken = token;
+    payload.piUser = piUser;
     res.json(payload);
   } catch (error) {
     if (error && error.status === 401) {
@@ -362,15 +362,40 @@ app.post("/api/payments/incomplete", async (req, res) => {
     if (!user) return res.status(401).json({ error: "login_required" });
     const paymentId = text(req.body && req.body.paymentId, 120);
     if (!paymentId) return res.status(400).json({ error: "invalid_payment" });
+    const stored = (await pool.query("SELECT * FROM pi_payments WHERE payment_id = $1", [paymentId])).rows[0];
+    if (stored && stored.user_id && stored.user_id !== user.id) {
+      return res.status(403).json({ error: "invalid_payment" });
+    }
     const payment = await getPiPayment(paymentId);
+    if (payment.user_uid && user.pi_id && payment.user_uid !== user.pi_id) {
+      return res.status(403).json({ error: "invalid_payment" });
+    }
+    if (payment.status && (payment.status.cancelled || payment.status.user_cancelled)) {
+      if (stored) {
+        await pool.query("UPDATE pi_payments SET status = 'cancelled' WHERE payment_id = $1", [paymentId]);
+      }
+      const payload = await bootstrapPayload(user);
+      payload.paymentCompleted = false;
+      payload.paymentCancelled = true;
+      return res.json(payload);
+    }
     const txid = text(
-      (req.body && req.body.txid) || (payment.transaction && payment.transaction.txid) || "",
+      (req.body && req.body.txid) || (payment.transaction && payment.transaction.txid) || (stored && stored.txid) || "",
       120
     );
+    if (payment.status && payment.status.developer_completed) {
+      const payload = await finishCompletedSubscription(user, paymentId, txid, payment, stored);
+      payload.paymentCompleted = true;
+      return res.json(payload);
+    }
     if (!txid) {
-      return res.json(await bootstrapPayload(user));
+      const payload = await bootstrapPayload(user);
+      payload.paymentCompleted = false;
+      payload.incompletePayment = true;
+      return res.json(payload);
     }
     const payload = await completeUserPayment(user, paymentId, txid);
+    payload.paymentCompleted = true;
     res.json(payload);
   } catch (error) {
     sendPaymentError(res, error);
@@ -924,25 +949,25 @@ async function ensurePeriod(db) {
   }
 }
 
-async function loginWithAppStudio(accessToken) {
-  const response = await fetch("https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ accessToken: accessToken }),
+async function verifyPiAccessToken(accessToken) {
+  const response = await fetch(PI_API_BASE + "/me", {
+    method: "GET",
+    headers: { Authorization: "Bearer " + accessToken },
   });
   const data = await response.json().catch(() => ({}));
-  if (!response.ok || !data || !data.sessionToken || !data.user || !data.user.uid) {
+  if (response.status === 401) {
     const error = new Error("pi_login_failed");
-    error.status = response.status === 401 ? 401 : 502;
+    error.status = 401;
     throw error;
   }
-  return {
-    sessionToken: String(data.sessionToken),
-    user: {
-      uid: String(data.user.uid),
-      username: String(data.user.username || data.user.uid),
-    },
-  };
+  const uid = text((data && data.uid) || (data && data.user && data.user.uid), 80);
+  const username = text((data && data.username) || (data && data.user && data.user.username) || uid, 80);
+  if (!response.ok || !uid) {
+    const error = new Error("pi_login_failed");
+    error.status = response.status >= 400 ? response.status : 502;
+    throw error;
+  }
+  return { uid: uid, username: username };
 }
 
 async function findOrCreatePiUser(piUser) {
@@ -1186,9 +1211,32 @@ async function recordPaidSubscription(user, companyName, payment) {
   }
 }
 
+async function finishCompletedSubscription(user, paymentId, txid, payment, stored) {
+  const companyName = text((stored && stored.company) || (payment.metadata && payment.metadata.company) || user.name, 24);
+  await assertSubscriptionPayment(payment, companyName);
+  await savePiPayment({
+    paymentId: paymentId,
+    userId: user.id,
+    direction: "user_to_app",
+    feature: "subscription",
+    amount: Number(payment.amount),
+    company: companyName,
+    txid: txid || (stored && stored.txid) || "",
+    status: "completed",
+  });
+  await recordPaidSubscription(user, companyName, payment);
+  const freshUser = (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0];
+  const payload = await bootstrapPayload(freshUser);
+  payload.payment = { paymentId: paymentId, txid: txid, feature: "subscription", company: companyName };
+  return payload;
+}
+
 async function completeUserPayment(user, paymentId, txid) {
   const stored = (await pool.query("SELECT * FROM pi_payments WHERE payment_id = $1", [paymentId])).rows[0];
   const payment = await getPiPayment(paymentId);
+  if (payment.status && payment.status.developer_completed) {
+    return finishCompletedSubscription(user, paymentId, txid, payment, stored);
+  }
   const companyName = text((stored && stored.company) || (payment.metadata && payment.metadata.company) || user.name, 24);
   await assertSubscriptionPayment(payment, companyName);
   const completion = await piPlatform("/payments/" + encodeURIComponent(paymentId) + "/complete", {
