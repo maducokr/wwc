@@ -176,14 +176,18 @@ img.maze-image {
 .menu-language {
   width: 100%;
   text-align: left;
-  border: 0;
-  background: var(--panel-2);
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
   color: var(--text);
-  border-radius: 10px;
-  padding: 5px 10px;
+  border-radius: 999px;
+  padding: 5px 12px;
   font-size: 15px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+.menu-language {
+  border-radius: 16px;
 }
 
 .menu-language {
@@ -312,33 +316,37 @@ img.maze-image {
 }
 
 .role-pick-row button {
-  border: 0;
-  background: var(--panel-2);
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
   color: var(--text);
-  border-radius: 14px;
+  border-radius: 999px;
   padding: 10px 12px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   font-family: inherit;
 }
 
 .role-pick-row button.active {
-  background: var(--text);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--text);
+  border-color: var(--text);
+  font-weight: 700;
 }
 
 .login-regist {
   display: block;
   width: 100%;
   margin-top: 16px;
-  border: 0;
-  background: transparent;
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
   color: var(--text);
+  border-radius: 999px;
+  padding: 10px 14px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   font-family: inherit;
   text-align: center;
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 
@@ -827,8 +835,8 @@ body.home-view .app-shell {
 
 .filter-row button {
   flex: 0 0 auto;
-  border: 0;
-  background: var(--panel-2);
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
   color: var(--text);
   border-radius: 999px;
   padding: 8px 12px;
@@ -837,9 +845,10 @@ body.home-view .app-shell {
 }
 
 .filter-row button.active {
-  background: var(--text);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--text);
   border-color: var(--text);
+  font-weight: 700;
 }
 
 .toolbar {
@@ -851,21 +860,17 @@ body.home-view .app-shell {
 .toolbar button,
 .primary,
 .ghost {
-  border: 0;
-  border-radius: 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 999px;
   padding: 13px 14px;
   font-size: 15px;
-  font-weight: 700;
+  font-weight: 500;
   font-family: inherit;
 }
 
-.primary {
-  background: var(--text);
-  color: #ffffff;
-}
-
+.primary,
 .ghost {
-  background: var(--panel-2);
+  background: #ffffff;
   color: var(--text);
 }
 
@@ -1177,11 +1182,12 @@ html[dir="rtl"] .guide-block h2 {
   min-width: 0;
   width: auto;
   padding: 2px 8px;
+  border: 1px solid #d4d4d8;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 400;
   line-height: inherit;
-  background: var(--panel-2);
+  background: #ffffff;
   color: var(--text);
 }
 
@@ -1275,16 +1281,16 @@ html[dir="rtl"] .guide-block h2 {
 
 .coin-row button {
   flex: 0 0 auto;
-  border: 0;
-  background: var(--panel-2);
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
   color: var(--text);
   border-radius: 999px;
   padding: 8px 14px;
 }
 
 .coin-row button.active {
-  background: var(--text);
-  color: #ffffff;
+  background: #ffffff;
+  color: var(--text);
   border-color: var(--text);
   font-weight: 700;
 }
