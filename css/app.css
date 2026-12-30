@@ -35,6 +35,13 @@ body {
   letter-spacing: -0.02em;
 }
 
+body.app-booting .topbar,
+body.app-booting .app-shell,
+body.app-booting .side-menu,
+body.app-booting .menu-backdrop {
+  visibility: hidden;
+}
+
 img,
 canvas,
 svg {

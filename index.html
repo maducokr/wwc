@@ -13,7 +13,7 @@
     <link rel="stylesheet" href="css/app.css" />
     <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   </head>
-  <body>
+  <body class="app-booting">
     <header class="topbar">
       <button class="brand" id="homeButton" type="button">
         <strong data-i18n="appTitle">로보애드 미로</strong>
@@ -64,7 +64,7 @@
         </div>
       </section>
 
-      <section class="screen active" id="screen-login">
+      <section class="screen" id="screen-login">
         <div class="card">
           <h1 data-i18n="loginTitle">로그인</h1>
           <form class="form" id="loginForm">
@@ -322,5 +322,15 @@
     <script src="js/api.js"></script>
     <script src="js/pi-auth.js"></script>
     <script src="js/app.js"></script>
+    <script>
+      window.setTimeout(function () {
+        if (!document.body.classList.contains("app-booting")) return;
+        document.body.classList.remove("app-booting");
+        if (!document.querySelector(".screen.active")) {
+          var login = document.getElementById("screen-login");
+          if (login) login.classList.add("active");
+        }
+      }, 15000);
+    </script>
   </body>
 </html>

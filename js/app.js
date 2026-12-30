@@ -2459,25 +2459,29 @@
     renderRankings();
   }, 30000);
 
+  function isPiBrowser() {
+    return /PiBrowser/i.test(navigator.userAgent || "");
+  }
+
+  function revealApp() {
+    document.body.classList.remove("app-booting");
+  }
+
   async function boot() {
     loadState();
     ensurePeriod();
-    if (window.PiAuth) {
-      window.PiAuth.init()
-        .then(() => window.PiAuth.authenticate())
-        .then((result) => {
-          if (result && result.appSession) {
-            applyRemoteState(result.appSession);
-            saveState();
-            updateHeader();
-            showScreen("home");
-          }
-        })
-        .catch((error) => {
+    const piBoot = window.PiAuth
+      ? window.PiAuth.authenticateWithTimeout(isPiBrowser() ? 12000 : 1500).catch((error) => {
           console.warn("Pi SDK init skipped:", error && error.message);
-        });
-    }
+          return null;
+        })
+      : Promise.resolve(null);
     await syncFromServer();
+    const piResult = await piBoot;
+    if (piResult && piResult.appSession) {
+      applyRemoteState(piResult.appSession);
+      saveState();
+    }
     window.I18n.country = state.country || "KR";
     window.I18n.setLanguage(state.lang || "ko");
     bindEvents();
@@ -2485,11 +2489,34 @@
     applyLanguage();
     generateMazes();
     loadRates();
+    updateHeader();
     if (new URLSearchParams(window.location.search).get("signup") === "1") showScreen("signup");
     else if (!state.user) showScreen("login");
     else if (new URLSearchParams(window.location.search).get("game") === "1") showScreen("game");
     else showScreen("home");
+    revealApp();
+    if (window.PiAuth && isPiBrowser() && !(piResult && piResult.appSession)) {
+      window.PiAuth.authenticate()
+        .then((result) => {
+          if (result && result.appSession) {
+            applyRemoteState(result.appSession);
+            saveState();
+            updateHeader();
+            if (!state.user) return;
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("signup") === "1") return;
+            showScreen(params.get("game") === "1" ? "game" : "home");
+          }
+        })
+        .catch((error) => {
+          console.warn("Pi SDK init skipped:", error && error.message);
+        });
+    }
   }
 
-  boot();
+  boot().catch((error) => {
+    console.warn(error);
+    if (!document.querySelector(".screen.active")) showScreen("login");
+    revealApp();
+  });
 })();
