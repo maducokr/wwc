@@ -363,7 +363,7 @@
     const maskedWallet = maskWalletAddress(state.user.walletAddress);
     if (maskedWallet) return maskedWallet;
     if (state.user.role === "company") return state.user.name;
-    return state.user.piId || state.user.name;
+    return maskWalletAddress(state.user.piId || state.user.name) || state.user.piId || state.user.name;
   }
 
   function updateSignupIdentityField() {
