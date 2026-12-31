@@ -212,8 +212,10 @@ img.maze-image {
   background: #ffffff;
   color: var(--text);
   border-radius: 8px;
-  padding: 6px 22px 6px 6px;
-  font: inherit;
+  padding: 6px 36px 6px 8px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: inherit;
   text-align: center;
   text-align-last: center;
 }

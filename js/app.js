@@ -453,7 +453,7 @@
       const selectStyle = getComputedStyle(select);
       probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;";
       probe.style.fontFamily = selectStyle.fontFamily;
-      probe.style.fontSize = selectStyle.fontSize;
+      probe.style.fontSize = Math.max(parseFloat(selectStyle.fontSize) || 16, 16) + "px";
       probe.style.fontWeight = selectStyle.fontWeight;
       probe.style.letterSpacing = selectStyle.letterSpacing;
       document.body.appendChild(probe);
@@ -461,7 +461,7 @@
       probe.textContent = selected.textContent;
       const textWidth = probe.getBoundingClientRect().width;
       probe.remove();
-      const languageWidth = Math.ceil(textWidth + 56);
+      const languageWidth = Math.ceil(textWidth + 86);
       language.style.width = languageWidth + "px";
     }
     buttons.forEach((button) => {
