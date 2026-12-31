@@ -1469,6 +1469,95 @@ html[dir="rtl"] .guide-block h2 {
   margin-bottom: 8px;
 }
 
+#screen-register {
+  padding: 2px 16px 4px;
+}
+
+#screen-register .card {
+  padding: 0;
+}
+
+#screen-register .card h1 {
+  margin: 0 0 2px;
+  line-height: 1.2;
+}
+
+#screen-register .card > .muted,
+#screen-register #registerForm > .muted {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+#screen-register #registerForm {
+  margin-top: 4px;
+  gap: 3px;
+}
+
+#screen-register .form label {
+  gap: 1px;
+  line-height: 1.2;
+}
+
+#screen-register .form input,
+#screen-register .form select {
+  padding: 5px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+
+#screen-register .register-file {
+  display: grid;
+  gap: 1px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+#screen-register .file-pick-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+  min-height: 28px;
+}
+
+#screen-register .file-pick-button {
+  border: 1px solid #d4d4d8;
+  background: #ffffff;
+  color: var(--text);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  font-family: inherit;
+}
+
+#screen-register .file-pick-hint {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+#screen-register #robotImageInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#screen-register .form .primary,
+#screen-register #registerPayButton {
+  margin: 0;
+  padding: 7px 12px;
+  font-size: 14px;
+}
+
+#screen-register .notice {
+  margin-top: 2px;
+}
+
 @media (min-width: 420px) {
   .maze-grid,
   .logo-strip {

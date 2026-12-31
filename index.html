@@ -199,11 +199,14 @@
             <label><span data-i18n="makerCompany">제조회사</span><input name="company" required maxlength="24" /></label>
             <label><span data-i18n="piAppAddress">Pi 앱주소</span><input name="homepage" maxlength="120" data-i18n-placeholder="piAppAddressPlaceholder" placeholder="https://앱이름.pinet.com" /></label>
             <label><span data-i18n="robotModel">로봇모델명</span><input name="name" required maxlength="24" data-i18n-placeholder="robotModel" placeholder="로봇모델명" /></label>
-            <label>
+            <div class="register-file">
               <span data-i18n="robotImage">로봇 홍보 이미지</span>
-              <input name="image" id="robotImageInput" type="file" accept="image/*" multiple required />
-            </label>
-            <p class="muted" data-i18n="robotImageHint">최대 5장까지 선택할 수 있습니다.</p>
+              <div class="file-pick-row">
+                <button class="file-pick-button" id="robotImagePickButton" type="button" data-i18n="filePick">파일 선택</button>
+                <span class="file-pick-hint" data-i18n="robotImageHint">최대5장업로드</span>
+                <input name="image" id="robotImageInput" type="file" accept="image/*" multiple />
+              </div>
+            </div>
             <div class="robot-image-preview" id="robotImagePreview" hidden>
               <div class="robot-image-preview-list" id="robotImagePreviewList"></div>
               <p class="muted" data-i18n="previewNote">갤러리 이미지를 512 × 512 픽셀로 맞춘 미리보기입니다.</p>

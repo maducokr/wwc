@@ -2344,6 +2344,10 @@
       }
     });
 
+    document.getElementById("robotImagePickButton").addEventListener("click", () => {
+      document.getElementById("robotImageInput").click();
+    });
+
     document.getElementById("robotImageInput").addEventListener("change", async (event) => {
       const files = event.currentTarget.files;
       try {
