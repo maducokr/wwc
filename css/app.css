@@ -172,17 +172,20 @@ img.maze-image {
   margin: 0 0 4px;
   font-size: 15px;
   font-weight: 700;
+  text-align: center;
 }
 
 .menu-list {
   display: grid;
   gap: 2px;
+  width: max-content;
+  justify-items: center;
 }
 
 .menu-list button,
 .menu-language {
-  width: 100%;
-  text-align: left;
+  width: var(--menu-button-width, max-content);
+  text-align: center;
   border: 1px solid #d4d4d8;
   background: #ffffff;
   color: var(--text);
@@ -969,7 +972,7 @@ html[dir="rtl"] .side-menu.open {
 
 html[dir="rtl"] .menu-list button,
 html[dir="rtl"] .menu-language {
-  text-align: right;
+  text-align: center;
 }
 
 html[dir="rtl"] .brand {

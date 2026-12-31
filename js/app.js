@@ -434,6 +434,35 @@
     renderRankings();
     updateHeader();
     refreshGameLanguage();
+    fitMenuButtons();
+  }
+
+  function fitMenuButtons() {
+    const buttons = Array.from(document.querySelectorAll(".menu-list button"));
+    if (!buttons.length) return;
+    buttons.forEach((button) => {
+      button.style.width = "max-content";
+      button.style.minWidth = "0";
+    });
+    const widest = Math.ceil(Math.max.apply(null, buttons.map((button) => button.getBoundingClientRect().width)));
+    document.documentElement.style.setProperty("--menu-button-width", widest + "px");
+    const language = document.querySelector(".menu-language");
+    const select = document.getElementById("menuLanguage");
+    if (language && select && select.selectedIndex >= 0) {
+      const probe = document.createElement("span");
+      const selectStyle = getComputedStyle(select);
+      probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;";
+      probe.style.font = selectStyle.font;
+      probe.textContent = select.options[select.selectedIndex].textContent;
+      document.body.appendChild(probe);
+      const languageWidth = Math.ceil(probe.getBoundingClientRect().width + 52);
+      probe.remove();
+      language.style.width = Math.max(widest, languageWidth) + "px";
+    }
+    buttons.forEach((button) => {
+      button.style.width = "";
+      button.style.minWidth = "";
+    });
   }
 
   function setCountryLanguage(countryCode) {
@@ -2487,6 +2516,9 @@
     bindEvents();
     renderCoinRow();
     applyLanguage();
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => fitMenuButtons());
+    }
     generateMazes();
     loadRates();
     updateHeader();
