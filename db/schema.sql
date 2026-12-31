@@ -117,6 +117,17 @@ CREATE TABLE IF NOT EXISTS wwc_deposits (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS hour_bonus_payouts (
+  id TEXT PRIMARY KEY,
+  day_key TEXT NOT NULL,
+  time_key TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  amount NUMERIC(18, 4) NOT NULL,
+  paid_usd NUMERIC(18, 4) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (day_key, time_key, user_id)
+);
+
 CREATE INDEX IF NOT EXISTS success_records_created_at_idx ON success_records (created_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS pi_payments_user_id_idx ON pi_payments (user_id);

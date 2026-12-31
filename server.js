@@ -13,15 +13,16 @@ const PI_PRODUCTION_VALIDATION_HOSTS = new Set(["fourhz-1.onrender.com"]);
 const PI_PRODUCTION_VALIDATION_KEY =
   "c606a5518774142b0d6030258a7d66bab01ebaaba10acf297158884dde1d1e2a8a2eb43c50e3f203c082275006f96a9403f243d6c894949d209c22bddd9a1afe";
 const FALLBACK_PI_USD = 0.0544;
-const DAILY_PRIZE_RATE = 0.01;
-const PRIZE_MAZE_COUNT = 30;
+const PRIZE_USD = 1.17;
+const HOUR_BONUS_USD = 1;
+const BET_USD = 1;
+const GAME_FEE_USD = 0.013;
 const MONTHLY_FEE_KRW = 300000;
+const LEDGER_FEE_KRW = 270000;
 const FALLBACK_USD_KRW = 1335.4;
-const WWC_TOTAL_SUPPLY = 200005000;
+const WWC_TOTAL_SUPPLY = 314159000;
 const WWC_START_PRICE_USD = 1;
 const WWC_PRICE_ISSUE_UNIT = 100;
-const WWC_GAME_MIN = 1;
-const WWC_GAME_FEE = 0.13;
 const DEFAULT_COMPANIES = [
   { id: "hanbit", name: "한빛로보틱스" },
   { id: "nebal", name: "네발로보" },
@@ -78,6 +79,7 @@ app.get("/api/bootstrap", async (req, res) => {
 
 app.get("/api/rankings", async (_req, res) => {
   try {
+    await settleHourBonuses(pool);
     res.json({ db: true, successRecords: await readSuccessRecords() });
   } catch (error) {
     sendError(res, error);
@@ -437,7 +439,7 @@ app.post("/api/subscribe", async (req, res) => {
            demo = FALSE,
            from_wallet = EXCLUDED.from_wallet,
            memo = EXCLUDED.memo`,
-      [crypto.randomUUID(), company ? company.id : "", companyName, MONTHLY_FEE_KRW, month, fromWallet, memo]
+      [crypto.randomUUID(), company ? company.id : "", companyName, LEDGER_FEE_KRW, month, fromWallet, memo]
     );
 
     let user = await userFromRequest(req, client);
@@ -486,33 +488,31 @@ app.post("/api/game/start", async (req, res) => {
     const locked = (
       await client.query("SELECT * FROM users WHERE id = $1 FOR UPDATE", [user.id])
     ).rows[0];
+    const issued = Number(
+      ((await client.query("SELECT wwc_issued FROM platform_state WHERE id = 1")).rows[0] || {}).wwc_issued || 0
+    );
+    const feeWwc = usdToWwcAmount(GAME_FEE_USD, issued);
     const balance = Number(locked.wallet_wwc || 0);
-    const unlocked = Boolean(locked.game_unlocked) || balance >= WWC_GAME_MIN;
-    if (!unlocked) {
+    if (balance < feeWwc) {
       await client.query("ROLLBACK");
-      return res.status(409).json({ error: "wwc_deposit_required" });
-    }
-    if (balance < WWC_GAME_FEE) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ error: "wwc_fee_insufficient" });
+      return res.status(409).json({ error: "wwc_bet_required" });
     }
 
     await client.query(
       `UPDATE users
-       SET wallet_wwc = wallet_wwc - $2,
-           game_unlocked = TRUE
+       SET wallet_wwc = wallet_wwc - $2
        WHERE id = $1`,
-      [user.id, WWC_GAME_FEE]
+      [user.id, feeWwc]
     );
     await client.query(
       `INSERT INTO game_fee_records (id, user_id, maze_id, robot_id, amount)
        VALUES ($1, $2, $3, $4, $5)`,
-      [crypto.randomUUID(), user.id, mazeId, robotId, WWC_GAME_FEE]
+      [crypto.randomUUID(), user.id, mazeId, robotId, feeWwc]
     );
     await client.query("COMMIT");
     const freshUser = (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0];
     const payload = await bootstrapPayload(freshUser);
-    payload.gameFeeCharged = WWC_GAME_FEE;
+    payload.gameFeeCharged = feeWwc;
     res.json(payload);
   } catch (error) {
     await client.query("ROLLBACK");
@@ -526,6 +526,22 @@ app.post("/api/wwc/deposit", async (req, res) => {
   try {
     const user = await userFromRequest(req);
     if (!user) return res.status(401).json({ error: "login_required" });
+    if (!wwcDexReady()) {
+      return res.status(409).json({ error: "dex_wwc_not_ready" });
+    }
+    return res.status(409).json({ error: "dex_wwc_verify_unavailable" });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
+app.post("/api/wwc/bet", async (req, res) => {
+  try {
+    const user = await userFromRequest(req);
+    if (!user) return res.status(401).json({ error: "login_required" });
+    if (!gameFeeEnabled()) {
+      return res.json(await bootstrapPayload(user));
+    }
     if (!wwcDexReady()) {
       return res.status(409).json({ error: "dex_wwc_not_ready" });
     }
@@ -592,29 +608,17 @@ app.post("/api/prize", async (req, res) => {
     }
 
     await ensurePeriod(client);
+    await settleHourBonuses(client);
     const state = (await client.query("SELECT * FROM platform_state WHERE id = 1 FOR UPDATE")).rows[0];
-    const subscriptions = (
-      await client.query("SELECT price_krw FROM subscriptions WHERE month = $1", [currentMonthKey()])
-    ).rows;
-    const monthlyTotal = subscriptions.reduce((sum, item) => sum + Number(item.price_krw || 0), 0);
-    const usdKrw = await currentUsdKrw();
-    const budgetUsd = (monthlyTotal * DAILY_PRIZE_RATE) / usdKrw;
-    const remainUsd = Math.max(0, budgetUsd - Number(state.daily_paid_usd || 0));
     const price = wwcPrice(state.wwc_issued);
-    const remainWwc = remainUsd / price;
     const supplyRemain = Math.max(0, WWC_TOTAL_SUPPLY - Number(state.wwc_issued || 0));
-    if (remainUsd <= 0 || remainWwc <= 0) {
-      await client.query("ROLLBACK");
-      return res.status(409).json({ error: "daily_exhausted" });
-    }
     if (supplyRemain <= 0) {
       await client.query("ROLLBACK");
       return res.status(409).json({ error: "supply_exhausted" });
     }
 
-    const perWin = budgetUsd / PRIZE_MAZE_COUNT / price;
-    const amount = roundMoney(Math.min(perWin || remainWwc, remainWwc, supplyRemain));
-    const paidUsd = roundMoney(amount * price);
+    const amount = roundWwc(Math.min(usdToWwcAmount(PRIZE_USD, state.wwc_issued), supplyRemain));
+    const paidUsd = roundWwc(amount * price);
     const memberId = user && user.role !== "company" ? user.pi_id || user.name : "guest";
 
     await client.query(
@@ -718,6 +722,19 @@ async function start() {
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS privacy_consent BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS game_unlocked BOOLEAN NOT NULL DEFAULT FALSE");
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS hour_bonus_payouts (
+      id TEXT PRIMARY KEY,
+      day_key TEXT NOT NULL,
+      time_key TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount NUMERIC(18, 4) NOT NULL,
+      paid_usd NUMERIC(18, 4) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (day_key, time_key, user_id)
+    )
+  `);
+  await pool.query("UPDATE subscriptions SET price_krw = $1 WHERE price_krw = $2", [LEDGER_FEE_KRW, MONTHLY_FEE_KRW]);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS pi_payments (
       id TEXT PRIMARY KEY,
       payment_id TEXT NOT NULL UNIQUE,
@@ -818,7 +835,12 @@ async function migrateCustomRobotsIntoMockSlots(db) {
 
 async function bootstrapPayload(user) {
   await ensurePeriod(pool);
+  await settleHourBonuses(pool);
   const state = (await pool.query("SELECT * FROM platform_state WHERE id = 1")).rows[0];
+  const freshUser = user
+    ? (await pool.query("SELECT * FROM users WHERE id = $1", [user.id])).rows[0] || user
+    : null;
+  user = freshUser;
   const companies = (await pool.query("SELECT id, name, short, color, homepage FROM companies ORDER BY custom, name")).rows;
   const robots = (
     await pool.query(
@@ -869,9 +891,12 @@ async function bootstrapPayload(user) {
     wallet: user ? Number(user.wallet_wwc) : 0,
     gameFee: {
       enabled: gameFeeEnabled(),
-      minWwc: WWC_GAME_MIN,
-      feeWwc: WWC_GAME_FEE,
-      unlocked: user ? Boolean(user.game_unlocked) || Number(user.wallet_wwc) >= WWC_GAME_MIN : false,
+      minWwc: usdToWwcAmount(BET_USD, state.wwc_issued),
+      feeWwc: usdToWwcAmount(GAME_FEE_USD, state.wwc_issued),
+      betUsd: BET_USD,
+      feeUsd: GAME_FEE_USD,
+      prizeUsd: PRIZE_USD,
+      unlocked: user ? Number(user.wallet_wwc) >= usdToWwcAmount(GAME_FEE_USD, state.wwc_issued) : false,
       dexReady: wwcDexReady(),
     },
     subscribed: await userHasPaidSubscription(user),
@@ -931,7 +956,7 @@ async function ensurePeriod(db) {
       `INSERT INTO subscriptions (id, company_id, company, plan_id, price_krw, month, demo)
        VALUES ($1, $2, $3, 'monthly', $4, $5, TRUE)
        ON CONFLICT (company, month) DO NOTHING`,
-      ["demo-" + company.id + "-" + month, company.id, company.name, MONTHLY_FEE_KRW, month]
+      ["demo-" + company.id + "-" + month, company.id, company.name, LEDGER_FEE_KRW, month]
     );
   }
   if (state.daily_date !== day) {
@@ -1190,7 +1215,7 @@ async function recordPaidSubscription(user, companyName, payment) {
       crypto.randomUUID(),
       company ? company.id : "",
       companyName,
-      MONTHLY_FEE_KRW,
+      LEDGER_FEE_KRW,
       month,
       fromWallet,
       text((payment && payment.memo) || "Pi subscription", 40),
@@ -1427,6 +1452,102 @@ function roundMoney(value) {
 
 function roundPrice(value) {
   return Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
+}
+
+function roundWwc(value) {
+  return Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
+}
+
+function usdToWwcAmount(usd, issued) {
+  return roundWwc(Number(usd) / wwcPrice(issued));
+}
+
+function seoulDateTime(value) {
+  const date = value ? new Date(value) : new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const read = (type) => parts.find((part) => part.type === type).value;
+  return {
+    dayKey: read("year") + "-" + read("month") + "-" + read("day"),
+    hm: read("hour") + ":" + read("minute"),
+  };
+}
+
+async function settleHourBonuses(db) {
+  const now = seoulDateTime();
+  const subscriptions = (
+    await db.query("SELECT created_at FROM subscriptions WHERE demo = FALSE")
+  ).rows;
+  const slotCounts = {};
+  subscriptions.forEach((row) => {
+    const hm = seoulDateTime(row.created_at).hm;
+    slotCounts[hm] = (slotCounts[hm] || 0) + 1;
+  });
+  const slotKeys = Object.keys(slotCounts);
+  if (!slotKeys.length) return;
+
+  const wins = (
+    await db.query(
+      `SELECT id, user_id, prize, paid_usd, created_at
+       FROM success_records
+       WHERE user_id IS NOT NULL
+       ORDER BY created_at ASC`
+    )
+  ).rows;
+  const groups = {};
+  wins.forEach((row) => {
+    const stamp = seoulDateTime(row.created_at);
+    if (stamp.dayKey > now.dayKey) return;
+    if (stamp.dayKey === now.dayKey && stamp.hm >= now.hm) return;
+    if (!slotCounts[stamp.hm]) return;
+    const key = stamp.dayKey + "T" + stamp.hm;
+    if (!groups[key]) groups[key] = { dayKey: stamp.dayKey, hm: stamp.hm, users: {}, records: {} };
+    groups[key].users[row.user_id] = true;
+    groups[key].records[row.user_id] = row;
+  });
+
+  const priceRow = (await db.query("SELECT wwc_issued FROM platform_state WHERE id = 1")).rows[0] || {};
+  const issued = Number(priceRow.wwc_issued || 0);
+  const keys = Object.keys(groups);
+  for (let i = 0; i < keys.length; i += 1) {
+    const group = groups[keys[i]];
+    const userIds = Object.keys(group.users);
+    if (!userIds.length) continue;
+    const poolUsd = HOUR_BONUS_USD * slotCounts[group.hm];
+    const shareUsd = roundWwc(poolUsd / userIds.length);
+    const shareWwc = usdToWwcAmount(shareUsd, issued);
+    for (let j = 0; j < userIds.length; j += 1) {
+      const userId = userIds[j];
+      const inserted = await db.query(
+        `INSERT INTO hour_bonus_payouts (id, day_key, time_key, user_id, amount, paid_usd)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (day_key, time_key, user_id) DO NOTHING
+         RETURNING id`,
+        [crypto.randomUUID(), group.dayKey, group.hm, userId, shareWwc, shareUsd]
+      );
+      if (!inserted.rows[0]) continue;
+      await db.query("UPDATE users SET wallet_wwc = wallet_wwc + $2 WHERE id = $1", [userId, shareWwc]);
+      await db.query(
+        "UPDATE platform_state SET wwc_issued = wwc_issued + $1, daily_paid = daily_paid + $1, daily_paid_usd = daily_paid_usd + $2 WHERE id = 1",
+        [shareWwc, shareUsd]
+      );
+      const record = group.records[userId];
+      if (record) {
+        await db.query("UPDATE success_records SET prize = prize + $2, paid_usd = paid_usd + $3 WHERE id = $1", [
+          record.id,
+          shareWwc,
+          shareUsd,
+        ]);
+      }
+    }
+  }
 }
 
 function pad2(value) {

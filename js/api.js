@@ -60,6 +60,9 @@
     depositWwc: function (body) {
       return request("/api/wwc/deposit", { method: "POST", body: JSON.stringify(body || {}) });
     },
+    betWwc: function (body) {
+      return request("/api/wwc/bet", { method: "POST", body: JSON.stringify(body || {}) });
+    },
     approvePayment: function (body) {
       return request("/api/payments/approve", { method: "POST", body: JSON.stringify(body) });
     },

@@ -1,14 +1,16 @@
 (function () {
   const STORAGE_KEY = "robo-ad-maze-app";
-  const DAILY_PRIZE_RATE = 0.01;
-  const PRIZE_MAZE_COUNT = 30;
+  const PRIZE_USD = 1.17;
+  const BET_USD = 1;
+  const GAME_FEE_USD = 0.013;
   const DEFAULT_PLAN_ID = "monthly";
   const MONTHLY_FEE_KRW = 300000;
+  const LEDGER_FEE_KRW = 270000;
   const FALLBACK_USD_KRW = 1335.4;
   const FALLBACK_PI_USD = 0.0544;
   const SUBSCRIBE_COIN = "Pi";
   const PRIZE_COIN = "WWC";
-  const WWC_TOTAL_SUPPLY = 200005000;
+  const WWC_TOTAL_SUPPLY = 314159000;
   const WWC_START_PRICE_USD = 1;
   const WWC_PRICE_ISSUE_UNIT = 100;
   const PLATFORM_WALLETS = {
@@ -74,7 +76,7 @@
     lang: "ko",
     country: "KR",
     dbMode: false,
-    gameFee: { enabled: false, minWwc: 1, feeWwc: 0.13, unlocked: false, dexReady: false },
+    gameFee: { enabled: false, minWwc: 1, feeWwc: 0.013, betUsd: 1, feeUsd: 0.013, prizeUsd: 1.17, unlocked: false, dexReady: false },
   };
 
   function t(key, vars) {
@@ -137,7 +139,7 @@
   function localeNumber(value) {
     return Number(value).toLocaleString(window.I18n.locale(), {
       minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
+      maximumFractionDigits: 4,
     });
   }
 
@@ -179,8 +181,12 @@
     return roundPrice(WWC_START_PRICE_USD + (Number(state.wwcIssued) || 0) / WWC_PRICE_ISSUE_UNIT);
   }
 
+  function roundWwc(value) {
+    return Math.round((Number(value) + Number.EPSILON) * 10000) / 10000;
+  }
+
   function usdToWwc(usd) {
-    return roundMoney(Number(usd) / wwcPriceUsd());
+    return roundWwc(Number(usd) / wwcPriceUsd());
   }
 
   function krwToUsd(krw) {
@@ -215,7 +221,7 @@
       companyId: company.id,
       company: company.name,
       planId: plan.id,
-      price: plan.price,
+      price: LEDGER_FEE_KRW,
       month: month,
       demo: true,
     }));
@@ -233,7 +239,7 @@
     }
     state.subscriptions = state.subscriptions.filter((item) => item.month === month);
     state.subscriptions.forEach((item) => {
-      item.price = MONTHLY_FEE_KRW;
+      item.price = LEDGER_FEE_KRW;
       item.planId = DEFAULT_PLAN_ID;
     });
     COMPANIES.forEach((company) => {
@@ -246,7 +252,7 @@
           companyId: company.id,
           company: company.name,
           planId: plan.id,
-          price: plan.price,
+          price: LEDGER_FEE_KRW,
           month: month,
           demo: true,
         });
@@ -267,11 +273,11 @@
   }
 
   function dailyPrizeBudgetUsd() {
-    return krwToUsd(monthlySubscriptionTotal() * DAILY_PRIZE_RATE);
+    return PRIZE_USD;
   }
 
   function dailyPrizeBudget() {
-    return usdToWwc(dailyPrizeBudgetUsd());
+    return usdToWwc(PRIZE_USD);
   }
 
   function dailyPrizePaid() {
@@ -289,7 +295,7 @@
   }
 
   function prizePerWin() {
-    return usdToWwc(dailyPrizeBudgetUsd() / PRIZE_MAZE_COUNT);
+    return usdToWwc(PRIZE_USD);
   }
 
   function recordSubscription(companyName, plan) {
@@ -304,7 +310,7 @@
       companyId: company ? company.id : existing ? existing.companyId : "",
       company: name,
       planId: plan.id,
-      price: plan.price,
+      price: LEDGER_FEE_KRW,
       month: month,
       demo: false,
     };
@@ -317,7 +323,7 @@
   }
 
   function wwcAmount(value) {
-    const usd = roundMoney(Number(value) * wwcPriceUsd());
+    const usd = roundWwc(Number(value) * wwcPriceUsd());
     return localeNumber(value) + " " + PRIZE_COIN + " ($" + localeNumber(usd) + ")";
   }
 
@@ -844,7 +850,7 @@
       state.user.name = state.user.piId;
     }
     state.wallet = Number(payload.wallet) || 0;
-    state.gameFee = payload.gameFee || { enabled: false, minWwc: 1, feeWwc: 0.13, unlocked: false, dexReady: false };
+    state.gameFee = payload.gameFee || { enabled: false, minWwc: 1, feeWwc: 0.013, betUsd: 1, feeUsd: 0.013, prizeUsd: 1.17, unlocked: false, dexReady: false };
     state.subscribed = Boolean(payload.subscribed);
     state.wwcIssued = Number(payload.wwcIssued) || 0;
     state.dailyDate = payload.dailyDate || "";
@@ -889,8 +895,9 @@
     if (error && error.code === "daily_exhausted") return t("dailyPrizeExhausted");
     if (error && error.code === "supply_exhausted") return t("wwcSupplyExhausted");
     if (error && error.code === "company_no_prize") return t("companyNoPrize");
-    if (error && error.code === "wwc_deposit_required") return t("wwcDepositRequired", { min: wwcAmount(state.gameFee.minWwc || 1) });
-    if (error && error.code === "wwc_fee_insufficient") return t("wwcFeeInsufficient", { fee: wwcAmount(state.gameFee.feeWwc || 0.13) });
+    if (error && error.code === "wwc_deposit_required") return t("wwcBetRequired", { bet: "$" + localeNumber(state.gameFee.betUsd || BET_USD) });
+    if (error && error.code === "wwc_fee_insufficient") return t("wwcFeeInsufficient", { fee: wwcAmount(state.gameFee.feeWwc || usdToWwc(GAME_FEE_USD)) });
+    if (error && error.code === "wwc_bet_required") return t("wwcBetRequired", { bet: "$" + localeNumber(state.gameFee.betUsd || BET_USD) });
     if (error && error.code === "dex_wwc_not_ready") return t("dexWwcNotReady");
     if (error && error.code === "login_required") return t("loginFailed");
     if (error && error.code === "payment_cancelled") return t("payCancelled");
@@ -997,8 +1004,8 @@
     }
     els.gameFeeNotice.hidden = false;
     els.gameFeeNotice.textContent = t("gameFeeNotice", {
-      min: wwcAmount(state.gameFee.minWwc || 1),
-      fee: wwcAmount(state.gameFee.feeWwc || 0.13),
+      min: wwcAmount(state.gameFee.minWwc || usdToWwc(BET_USD)),
+      fee: wwcAmount(state.gameFee.feeWwc || usdToWwc(GAME_FEE_USD)),
       wallet: wwcAmount(state.wallet),
     });
   }
@@ -1008,8 +1015,8 @@
     const feeNote =
       state.gameFee && state.gameFee.enabled
         ? t("walletGameFeeNote", {
-            min: wwcAmount(state.gameFee.minWwc || 1),
-            fee: wwcAmount(state.gameFee.feeWwc || 0.13),
+            min: wwcAmount(state.gameFee.minWwc || usdToWwc(BET_USD)),
+            fee: wwcAmount(state.gameFee.feeWwc || usdToWwc(GAME_FEE_USD)),
             wallet: wwcAmount(state.wallet),
           })
         : t("walletMineNote");
@@ -1375,7 +1382,7 @@
         "<br />" +
         planDesc(plan) +
         "<br />" +
-        t("planDailyShare", { amount: wwcAmount(krwToWwc(plan.price * DAILY_PRIZE_RATE)) }) +
+        t("planDailyShare", { amount: krwAmount(LEDGER_FEE_KRW) }) +
         "</p></div>";
       button.addEventListener("click", () => {
         state.planId = plan.id;
@@ -1750,28 +1757,52 @@
     animateRobotMove(from, to, searchDelay(), runId, afterMove);
   }
 
+  function showSelectedMaze() {
+    const maze = selectedMaze();
+    if (!maze) return;
+    if (!maze.imageUrl) maze.imageUrl = window.MazeEngine.mazeToDataUrl(maze);
+    els.gameMazeImage.src = maze.imageUrl;
+    state.awardedThisRun = false;
+    window.requestAnimationFrame(fitGameMaze);
+  }
+
   async function startSearch() {
+    const retrying = Boolean(els.searchControls && els.searchControls.classList.contains("split"));
+    const previousMazeId = state.selectedMazeId;
+    if (retrying) pickRandomMaze();
     const maze = selectedMaze();
     const robot = selectedRobot();
     if (!maze || !robot) {
+      if (retrying) state.selectedMazeId = previousMazeId;
       setGameStatus("pickMazeAndRobot", null, "");
       return;
     }
     if (state.dbMode) {
       els.startSearchButton.disabled = true;
       try {
-        applyRemoteState(await window.RoboApi.startGame({ mazeId: maze.id, robotId: robot.id }));
+        try {
+          applyRemoteState(await window.RoboApi.startGame({ mazeId: maze.id, robotId: robot.id }));
+        } catch (error) {
+          if (!error || error.code !== "wwc_bet_required" || !window.RoboApi.betWwc) throw error;
+          applyRemoteState(await window.RoboApi.betWwc());
+          applyRemoteState(await window.RoboApi.startGame({ mazeId: maze.id, robotId: robot.id }));
+        }
         updateHeader();
         renderWallets();
       } catch (error) {
+        if (retrying) {
+          state.selectedMazeId = previousMazeId;
+          showSelectedMaze();
+        }
         setGameStatus("", null, "");
         els.gameStatus.hidden = false;
         els.gameStatus.textContent = dbErrorText(error);
         els.gameStatus.classList.add("search-fail");
-        setSearchButton("start");
+        setSearchButton(retrying ? "again" : "start");
         return;
       }
     }
+    if (retrying) showSelectedMaze();
     stopSearch(false);
     const runId = searchRuntime.runId;
     state.searching = true;
@@ -2078,26 +2109,19 @@
       setPrizeResult([{ key: "prizeAlreadyPaid" }]);
       return;
     }
-    const remainUsd = dailyPrizeRemainingUsd();
-    const remain = dailyPrizeRemaining();
-    if (remainUsd <= 0 || remain <= 0) {
-      state.awardedThisRun = true;
-      setPrizeResult([{ key: "dailyPrizeExhausted" }]);
-      return;
-    }
     const supplyRemain = wwcRemainingSupply();
     if (supplyRemain <= 0) {
       state.awardedThisRun = true;
       setPrizeResult([{ key: "wwcSupplyExhausted" }]);
       return;
     }
-    const amount = roundMoney(Math.min(prizePerWin() || remain, remain, supplyRemain));
-    const paidUsd = roundMoney(amount * wwcPriceUsd());
+    const amount = roundWwc(Math.min(prizePerWin(), supplyRemain));
+    const paidUsd = roundWwc(amount * wwcPriceUsd());
     state.awardedThisRun = true;
-    state.wallet = roundMoney(state.wallet + amount);
-    state.dailyPaid = roundMoney(state.dailyPaid + amount);
-    state.dailyPaidUsd = roundMoney(state.dailyPaidUsd + paidUsd);
-    state.wwcIssued = roundMoney(state.wwcIssued + amount);
+    state.wallet = roundWwc(state.wallet + amount);
+    state.dailyPaid = roundWwc(state.dailyPaid + amount);
+    state.dailyPaidUsd = roundWwc(state.dailyPaidUsd + paidUsd);
+    state.wwcIssued = roundWwc(state.wwcIssued + amount);
     state.wonMazeIds.push(maze.id);
     recordSuccess(maze, amount);
     saveState();
