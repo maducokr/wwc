@@ -1023,12 +1023,31 @@
         : "");
   }
 
+  function dexWithdrawArrow() {
+    return (
+      '<svg class="dex-withdraw-arrow" viewBox="0 0 92 22" aria-hidden="true">' +
+      '<path d="M2 8.5h58V3.5L90 11 60 18.5v-5H2z" fill="#ffffff" stroke="#111111" stroke-width="2" stroke-linejoin="round"/>' +
+      "</svg>"
+    );
+  }
+
+  function dexWithdrawRow(label) {
+    return (
+      '<button type="button" class="dex-withdraw-row"><span>' +
+      escapeHtml(label) +
+      "</span>" +
+      dexWithdrawArrow() +
+      "<span>Pi DEX</span></button>"
+    );
+  }
+
   function renderPayWallets() {
-    const fromWallet =
-      (document.getElementById("payForm") && document.getElementById("payForm").fromWallet.value.trim()) ||
-      currentUserWallet();
+    if (!els.payWalletPanel) return;
     els.payWalletPanel.innerHTML =
-      walletBox(t("walletPay") + " · Pi", fromWallet, t("walletPayNote")) +
+      '<div class="dex-withdraw-box">' +
+      dexWithdrawRow(t("dexWithdrawPi")) +
+      dexWithdrawRow(t("dexWithdrawWwc")) +
+      "</div>" +
       walletBox(t("walletReceive") + " · Pi", PLATFORM_WALLETS.piReceive, t("walletReceiveNote"));
   }
 
