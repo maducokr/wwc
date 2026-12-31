@@ -895,18 +895,12 @@ async function bootstrapPayload(user) {
   };
 }
 
-function maskWalletAddress(address) {
-  const value = String(address || "").trim();
-  if (!value) return "";
-  if (value.length <= 8) return value;
-  return value.slice(0, 4) + "..." + value.slice(-4);
-}
-
 async function readSuccessRecords() {
   return (
     await pool.query(
       `SELECT s.id, s.member_id AS "memberId", u.wallet_address AS "walletAddress",
-              s.prize, s.robot_model AS "robotModel", s.maze_id AS "mazeId", s.created_at AS at
+              u.country AS country, s.prize, s.robot_model AS "robotModel",
+              s.maze_id AS "mazeId", s.created_at AS at
        FROM success_records s
        LEFT JOIN users u ON u.id = s.user_id
          OR (s.user_id IS NULL AND (u.pi_id = s.member_id OR u.name = s.member_id))
@@ -915,7 +909,8 @@ async function readSuccessRecords() {
   ).rows.map((row) => ({
     id: row.id,
     memberId: row.memberId,
-    walletAddress: maskWalletAddress(row.walletAddress),
+    walletAddress: String(row.walletAddress || "").trim(),
+    country: String(row.country || "").trim(),
     prize: Number(row.prize),
     robotModel: row.robotModel,
     mazeId: Number(row.mazeId),

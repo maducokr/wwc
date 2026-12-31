@@ -126,6 +126,7 @@
     homeRobotNotice: document.getElementById("homeRobotNotice"),
     robotSelectNotice: document.getElementById("robotSelectNotice"),
     rankBoard: document.getElementById("rankBoard"),
+    rankNotice: document.getElementById("rankNotice"),
     companyHomeTitle: document.getElementById("companyHomeTitle"),
     companyHomeAddress: document.getElementById("companyHomeAddress"),
     companyHomeFrame: document.getElementById("companyHomeFrame"),
@@ -342,6 +343,19 @@
     if (!value) return "";
     if (value.length <= 8) return value;
     return value.slice(0, 4) + "..." + value.slice(-4);
+  }
+
+  function rankWalletLabel(address) {
+    const value = String(address || "").trim();
+    if (!value) return "";
+    return value.slice(0, 4);
+  }
+
+  function rankCountryName(code) {
+    const value = String(code || "").trim();
+    if (!value || !window.I18n || !Array.isArray(window.I18n.countries)) return "";
+    const country = window.I18n.countries.find((item) => item.code === value);
+    return country ? country.name : value;
   }
 
   function userDisplayName() {
@@ -1889,6 +1903,7 @@
       id: Date.now() + "-" + maze.id,
       memberId: memberIdOf(state.user),
       walletAddress: (state.user && state.user.walletAddress) || "",
+      country: (state.user && state.user.country) || "",
       prize: roundMoney(amount),
       robotModel: robot.name,
       mazeId: maze.id,
@@ -1908,6 +1923,8 @@
         members[key] = {
           memberId: key,
           walletAddress: record.walletAddress || "",
+          country: record.country || "",
+          robotModel: record.robotModel || "",
           prize: 0,
           wins: 0,
           firstAt: record.at,
@@ -1915,6 +1932,8 @@
       }
       const row = members[key];
       if (!row.walletAddress && record.walletAddress) row.walletAddress = record.walletAddress;
+      if (!row.country && record.country) row.country = record.country;
+      if (record.robotModel) row.robotModel = record.robotModel;
       row.prize = roundMoney(row.prize + (Number(record.prize) || 0));
       row.wins += 1;
       if (record.at && record.at < row.firstAt) row.firstAt = record.at;
@@ -1931,15 +1950,42 @@
   }
 
   function rankingRowHtml(row) {
+    const walletAddress = String(row.walletAddress || "").trim();
+    const walletLabel = rankWalletLabel(walletAddress) || memberLabel(row.memberId);
+    const countryName = rankCountryName(row.country);
+    const robotModel = String(row.robotModel || "").trim();
+    const meta = [countryName, robotModel ? t("rankRobot", { model: robotModel }) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    const walletHtml = walletAddress
+      ? '<button type="button" class="rank-wallet" data-wallet="' +
+        escapeHtml(walletAddress) +
+        '">' +
+        escapeHtml(walletLabel) +
+        "</button>"
+      : "<strong>" + escapeHtml(walletLabel) + "</strong>";
     return (
       '<div class="rank-row"><b class="rank-place">' +
       row.rank +
-      "</b><strong>" +
-      escapeHtml(maskWalletAddress(row.walletAddress) || memberLabel(row.memberId)) +
-      "</strong><span>" +
+      '</b><div class="rank-main">' +
+      walletHtml +
+      (meta ? '<span class="rank-meta">' + escapeHtml(meta) + "</span>" : "") +
+      "</div><span>" +
       t("rankPrize", { amount: wwcRankAmount(row.prize) }) +
       "</span></div>"
     );
+  }
+
+  function showRankNotice(message) {
+    if (els.rankNotice) els.rankNotice.textContent = message || "";
+  }
+
+  async function copyRankWallet(address) {
+    const walletAddress = String(address || "").trim();
+    if (!walletAddress) return false;
+    const copied = await copyTextToClipboard(walletAddress);
+    if (copied) showRankNotice(t("rankWalletCopied"));
+    return copied;
   }
 
   function rankingListHtml(rows) {
@@ -2083,6 +2129,13 @@
     document.querySelectorAll(".menu-list button").forEach((button) => {
       button.addEventListener("click", () => showScreen(button.dataset.screen));
     });
+    if (els.rankBoard) {
+      els.rankBoard.addEventListener("click", (event) => {
+        const button = event.target.closest(".rank-wallet");
+        if (!button || !els.rankBoard.contains(button)) return;
+        copyRankWallet(button.getAttribute("data-wallet"));
+      });
+    }
     document.getElementById("homeButton").addEventListener("click", () => showScreen(state.user ? "home" : "login"));
     document.querySelectorAll("#loginRolePick button").forEach((button) => {
       button.addEventListener("click", () => setLoginRole(button.dataset.role));
