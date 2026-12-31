@@ -267,6 +267,80 @@ img.maze-image {
   padding: 10px 14px;
 }
 
+#screen-subscribe {
+  padding: 4px 16px 8px;
+}
+
+#screen-subscribe .card {
+  padding: 0 0 2px;
+}
+
+#screen-subscribe .card h1 {
+  margin: 0 0 4px;
+}
+
+#screen-subscribe .coin-row {
+  margin: 4px 0;
+}
+
+#screen-subscribe .coin-fixed {
+  padding: 8px 10px;
+  line-height: 1.3;
+}
+
+#screen-subscribe .plan-card {
+  gap: 4px;
+  padding: 8px 10px;
+}
+
+#screen-subscribe .plan-card .muted,
+#screen-subscribe .wallet-box code {
+  line-height: 1.3;
+}
+
+#screen-subscribe .wallet-panel {
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#screen-subscribe .wallet-box {
+  padding: 8px 10px;
+}
+
+#screen-subscribe .wallet-box strong {
+  margin-bottom: 2px;
+}
+
+#screen-subscribe .wallet-box span {
+  margin-top: 2px;
+}
+
+#screen-subscribe .form {
+  gap: 6px;
+}
+
+#screen-subscribe .form label {
+  gap: 2px;
+}
+
+#screen-subscribe .form input {
+  padding: 8px 12px;
+}
+
+#screen-subscribe .form .primary {
+  margin-top: 0;
+  padding: 10px 14px;
+}
+
+#screen-subscribe #planGrid,
+#screen-subscribe #payForm {
+  margin-top: 6px;
+}
+
+#screen-subscribe .notice {
+  margin-top: 4px;
+}
+
 #screen-login .notice,
 #screen-signup .notice {
   margin-top: 4px;
