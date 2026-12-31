@@ -638,9 +638,9 @@ body.home-view .app-shell {
 
 .rank-row {
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 8px;
+  grid-template-columns: 16px max-content max-content minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px;
   padding: 6px 0;
   border-top: 1px solid var(--line);
 }
@@ -648,8 +648,7 @@ body.home-view .app-shell {
 .rank-place,
 .rank-row strong,
 .rank-row span,
-.rank-wallet,
-.rank-meta {
+.rank-wallet {
   font-size: 12px;
   line-height: 1.3;
 }
@@ -659,21 +658,28 @@ body.home-view .app-shell {
   font-weight: 700;
 }
 
-.rank-main {
+.rank-row strong,
+.rank-wallet,
+.rank-country,
+.rank-model {
+  display: block;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.rank-country,
+.rank-model {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rank-row strong,
 .rank-wallet {
-  display: block;
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .rank-wallet {
-  width: 100%;
+  width: auto;
   margin: 0;
   padding: 0;
   border: 0;
@@ -685,18 +691,15 @@ body.home-view .app-shell {
   cursor: pointer;
 }
 
-.rank-meta {
-  display: block;
-  margin-top: 2px;
+.rank-country,
+.rank-model,
+.rank-prize {
   color: var(--muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.rank-row span {
-  color: var(--muted);
+.rank-prize {
   white-space: nowrap;
+  text-align: right;
 }
 
 .stat {

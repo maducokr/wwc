@@ -348,7 +348,8 @@
   function rankWalletLabel(address) {
     const value = String(address || "").trim();
     if (!value) return "";
-    return value.slice(0, 4);
+    if (value.length <= 10) return value;
+    return value.slice(0, 5) + "...." + value.slice(-5);
   }
 
   function rankCountryName(code) {
@@ -1951,12 +1952,11 @@
 
   function rankingRowHtml(row) {
     const walletAddress = String(row.walletAddress || "").trim();
-    const walletLabel = rankWalletLabel(walletAddress) || memberLabel(row.memberId);
+    const memberId = String(row.memberId || "").trim();
+    const identity = walletAddress || (memberId && memberId !== "guest" ? memberId : "");
+    const walletLabel = rankWalletLabel(identity) || memberLabel(row.memberId);
     const countryName = rankCountryName(row.country);
     const robotModel = String(row.robotModel || "").trim();
-    const meta = [countryName, robotModel ? t("rankRobot", { model: robotModel }) : ""]
-      .filter(Boolean)
-      .join(" · ");
     const walletHtml = walletAddress
       ? '<button type="button" class="rank-wallet" data-wallet="' +
         escapeHtml(walletAddress) +
@@ -1967,10 +1967,13 @@
     return (
       '<div class="rank-row"><b class="rank-place">' +
       row.rank +
-      '</b><div class="rank-main">' +
+      '</b><span class="rank-country">' +
+      escapeHtml(countryName) +
+      "</span>" +
       walletHtml +
-      (meta ? '<span class="rank-meta">' + escapeHtml(meta) + "</span>" : "") +
-      "</div><span>" +
+      '<span class="rank-model">' +
+      escapeHtml(robotModel) +
+      '</span><span class="rank-prize">' +
       t("rankPrize", { amount: wwcRankAmount(row.prize) }) +
       "</span></div>"
     );
