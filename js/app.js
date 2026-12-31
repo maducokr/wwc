@@ -448,16 +448,21 @@
     document.documentElement.style.setProperty("--menu-button-width", widest + "px");
     const language = document.querySelector(".menu-language");
     const select = document.getElementById("menuLanguage");
-    if (language && select && select.selectedIndex >= 0) {
+    if (language && select && select.options.length) {
       const probe = document.createElement("span");
       const selectStyle = getComputedStyle(select);
       probe.style.cssText = "position:absolute;visibility:hidden;white-space:nowrap;";
-      probe.style.font = selectStyle.font;
-      probe.textContent = select.options[select.selectedIndex].textContent;
+      probe.style.fontFamily = selectStyle.fontFamily;
+      probe.style.fontSize = selectStyle.fontSize;
+      probe.style.fontWeight = selectStyle.fontWeight;
+      probe.style.letterSpacing = selectStyle.letterSpacing;
       document.body.appendChild(probe);
-      const languageWidth = Math.ceil(probe.getBoundingClientRect().width + 52);
+      const selected = select.options[select.selectedIndex] || select.options[0];
+      probe.textContent = selected.textContent;
+      const textWidth = probe.getBoundingClientRect().width;
       probe.remove();
-      language.style.width = Math.max(widest, languageWidth) + "px";
+      const languageWidth = Math.ceil(textWidth + 56);
+      language.style.width = languageWidth + "px";
     }
     buttons.forEach((button) => {
       button.style.width = "";
@@ -924,6 +929,7 @@
     els.sideMenu.setAttribute("aria-hidden", open ? "false" : "true");
     els.menuButton.setAttribute("aria-expanded", open ? "true" : "false");
     els.menuBackdrop.hidden = !open;
+    if (open) fitMenuButtons();
   }
 
   function showScreen(name) {

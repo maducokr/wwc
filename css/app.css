@@ -207,12 +207,15 @@ img.maze-image {
 
 .menu-language select {
   width: 100%;
+  max-width: 100%;
   border: 0;
   background: #ffffff;
   color: var(--text);
   border-radius: 8px;
-  padding: 6px 8px;
+  padding: 6px 22px 6px 6px;
   font: inherit;
+  text-align: center;
+  text-align-last: center;
 }
 
 .screen {
