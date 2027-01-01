@@ -1233,6 +1233,75 @@ html[dir="rtl"] .guide-block h2 {
   gap: 2px;
 }
 
+.energy-panel {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 92vw);
+  margin: 2px auto 0;
+}
+
+.energy-hint {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+
+.energy-hint.alarm,
+.energy-track.alarm {
+  color: #e11d48;
+  animation: energy-blink 0.8s steps(2, end) infinite;
+}
+
+.energy-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.energy-track {
+  flex: 1;
+  height: 14px;
+  border: 1px solid #e11d48;
+  border-radius: 999px;
+  background: #fde2e7;
+  overflow: hidden;
+}
+
+.energy-fill {
+  width: 100%;
+  height: 100%;
+  background: #e11d48;
+  transform-origin: left center;
+}
+
+.energy-charge {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  border: 2px solid #e11d48;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #e11d48;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.1;
+  padding: 0;
+}
+
+.energy-charge:disabled {
+  opacity: 0.45;
+}
+
+@keyframes energy-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
 .search-stats {
   margin: 0;
   text-align: center;

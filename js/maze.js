@@ -1,8 +1,8 @@
 (function (global) {
   const MAZE_CELLS = 16;
   const IMG_SIZE = 512;
-  const TOTAL_SOLVABLE = 30;
-  const TOTAL_UNSOLVABLE = 2970;
+  const TOTAL_SOLVABLE = 3000;
+  const TOTAL_UNSOLVABLE = 0;
   const COLOR_WALL = [31, 111, 235];
   const COLOR_PATH = [255, 255, 255];
   const COLOR_START = [46, 204, 113];
@@ -345,33 +345,24 @@
   }
 
   function generateMazeSet() {
-    const labels = [];
-    for (let i = 0; i < TOTAL_SOLVABLE; i += 1) labels.push(true);
-    for (let i = 0; i < TOTAL_UNSOLVABLE; i += 1) labels.push(false);
-    shuffle(labels);
-
-    return labels.map((shouldBeSolvable, index) => {
+    const total = TOTAL_SOLVABLE + TOTAL_UNSOLVABLE;
+    const mazes = [];
+    for (let index = 0; index < total; index += 1) {
       const generated = generatePerfectMaze(MAZE_CELLS);
       const grid = cloneGrid(generated.grid);
-      if (!shouldBeSolvable) {
-        makeUnsolvable(grid, generated.start, generated.end);
-      }
-      const actual = isSolvable(grid, generated.start, generated.end);
-      if (actual !== shouldBeSolvable) {
+      if (!isSolvable(grid, generated.start, generated.end)) {
         throw new Error("미로 생성 로직 오류 발생!");
       }
-      if (!actual && openNeighborCount(grid, generated.end) < 1) {
-        throw new Error("미로 생성 로직 오류 발생!");
-      }
-      return {
+      mazes.push({
         id: index + 1,
         grid,
         start: generated.start,
         end: generated.end,
-        solvable: actual,
+        solvable: true,
         imageUrl: "",
-      };
-    });
+      });
+    }
+    return mazes;
   }
 
   global.MazeEngine = {

@@ -71,6 +71,7 @@
     successRecords: [],
     typeFilter: "all",
     awardedThisRun: false,
+    energySuccess: false,
     marqueeSpeed: 50,
     searching: false,
     lang: "ko",
@@ -115,6 +116,10 @@
     gameStage: document.getElementById("gameStage"),
     mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
+    energyHint: document.getElementById("energyHint"),
+    energyTrack: document.getElementById("energyTrack"),
+    energyFill: document.getElementById("energyFill"),
+    energyChargeButton: document.getElementById("energyChargeButton"),
     startSearchButton: document.getElementById("startSearchButton"),
     gameRobotSelectButton: document.getElementById("gameRobotSelectButton"),
     searchControls: document.getElementById("searchControls"),
@@ -1413,6 +1418,95 @@
     runId: 0,
     view: null,
   };
+  const ENERGY_MAX = 100;
+  const ENERGY_AT_ALARM = 16;
+  const ENERGY_ALARM_CAP = 20;
+  const ENERGY_WIN_CHANCE = 0.01;
+  const ENERGY_CHARGE_GAP_MS = 120;
+  let energyRun = null;
+
+  function renderEnergy() {
+    const value = energyRun ? Math.max(0, Math.min(ENERGY_MAX, energyRun.value)) : ENERGY_MAX;
+    if (els.energyFill) els.energyFill.style.width = value + "%";
+    if (els.energyTrack) els.energyTrack.setAttribute("aria-valuenow", String(Math.round(value)));
+  }
+
+  function setEnergyHint(alarm) {
+    if (!els.energyHint) return;
+    const key = alarm ? "energyLowAlarm" : "energyChargeHint";
+    els.energyHint.setAttribute("data-i18n", key);
+    els.energyHint.textContent = t(key);
+    els.energyHint.classList.toggle("alarm", alarm);
+    if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
+  }
+
+  function resetEnergy() {
+    energyRun = null;
+    state.energySuccess = false;
+    setEnergyHint(false);
+    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    renderEnergy();
+  }
+
+  function beginEnergyRun(totalSteps) {
+    const alarmStep = Math.max(1, Math.floor(totalSteps * 0.2));
+    const remain = Math.max(1, totalSteps - alarmStep);
+    const winRun = Math.random() < ENERGY_WIN_CHANCE;
+    const stepMs = searchDelay() || 42;
+    const durationMs = remain * stepMs;
+    const maxClicks = Math.max(1, Math.floor(durationMs / ENERGY_CHARGE_GAP_MS));
+    const loseCharge = 0.12;
+    const drainAfter = (ENERGY_AT_ALARM + maxClicks * loseCharge + 6) / remain;
+    const expectedClicks = Math.max(1, Math.floor(durationMs / 250));
+    const needCharge = remain * drainAfter - ENERGY_AT_ALARM + 2;
+    energyRun = {
+      value: ENERGY_MAX,
+      alarm: false,
+      failed: false,
+      winRun: winRun,
+      alarmStep: alarmStep,
+      drainBefore: (ENERGY_MAX - ENERGY_AT_ALARM) / alarmStep,
+      drainAfter: drainAfter,
+      charge: winRun ? needCharge / expectedClicks : loseCharge,
+      lastChargeAt: 0,
+    };
+    state.energySuccess = false;
+    setEnergyHint(false);
+    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    renderEnergy();
+  }
+
+  function chargeEnergy() {
+    if (!state.searching || !energyRun || !energyRun.alarm || energyRun.failed) return;
+    const now = Date.now();
+    if (now - energyRun.lastChargeAt < ENERGY_CHARGE_GAP_MS) return;
+    energyRun.lastChargeAt = now;
+    const cap = energyRun.alarm ? ENERGY_ALARM_CAP : ENERGY_MAX;
+    energyRun.value = Math.min(cap, energyRun.value + energyRun.charge);
+    renderEnergy();
+  }
+
+  function spendEnergy(index) {
+    if (!energyRun || energyRun.failed) return false;
+    if (!energyRun.alarm && index >= energyRun.alarmStep) {
+      energyRun.alarm = true;
+      energyRun.value = ENERGY_AT_ALARM;
+      setEnergyHint(true);
+      if (els.energyChargeButton) els.energyChargeButton.disabled = false;
+      setGameStatus("energyLowAlarm", null, "fail");
+    }
+    if (index > 0) {
+      energyRun.value -= energyRun.alarm ? energyRun.drainAfter : energyRun.drainBefore;
+    }
+    if (energyRun.value < 0) energyRun.value = 0;
+    renderEnergy();
+    if (energyRun.value <= 0) {
+      energyRun.failed = true;
+      if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+      return false;
+    }
+    return true;
+  }
 
   function searchDelay() {
     return Math.round(speedLerp(70, 14, 50));
@@ -1478,6 +1572,8 @@
     if (els.prizeClaimButton && !els.prizeClaimButton.hidden) {
       els.prizeClaimButton.textContent = t("prizeClaim");
     }
+    if (els.energyChargeButton) els.energyChargeButton.textContent = t("energyCharge");
+    setEnergyHint(Boolean(energyRun && energyRun.alarm && state.searching));
   }
 
   function viewportHeight() {
@@ -1633,9 +1729,11 @@
     state.searching = false;
     stopPromoRotation();
     els.robotToken.classList.remove("searching");
+    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
     if (!keepTrail) {
       searchRuntime.view = null;
       drawSearchTrail();
+      resetEnergy();
     }
     setSearchButton(keepTrail ? "again" : "start");
   }
@@ -1681,6 +1779,8 @@
     state.searching = false;
     stopPromoRotation();
     els.robotToken.classList.remove("searching");
+    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    setEnergyHint(false);
     state.robotPos = [step.r, step.c];
     placeRobot();
     if (step.kind === "found") {
@@ -1688,10 +1788,11 @@
       drawSearchTrail();
       setGameStatus("searchFound", { name: withSubject(selectedRobot().name) }, "ok");
       setSearchButton("again");
+      state.energySuccess = Boolean(energyRun && energyRun.value > 0 && !energyRun.failed);
       if (state.user && state.user.role === "company") {
         setPrizeResult([{ key: "companyNoPrize" }]);
         showPrizeClaimButton(false);
-      } else if (!maze.solvable) {
+      } else if (!state.energySuccess) {
         setPrizeResult([]);
         showPrizeClaimButton(false);
       } else {
@@ -1701,6 +1802,7 @@
       return;
     }
     searchRuntime.view.failed = true;
+    state.energySuccess = false;
     drawSearchTrail();
     setGameStatus("searchFail", null, "fail");
     setSearchButton("again");
@@ -1728,13 +1830,23 @@
     }
     drawSearchTrail();
     updateSearchStats(index + 1, step.visited, step.deadEnds);
+    if (!spendEnergy(index)) {
+      finishSearch(maze, {
+        kind: "fail",
+        r: state.robotPos ? state.robotPos[0] : step.r,
+        c: state.robotPos ? state.robotPos[1] : step.c,
+      });
+      return;
+    }
 
     const robot = selectedRobot();
     if (step.kind === "found" || step.kind === "fail") {
       finishSearch(maze, step);
       return;
     }
-    if (step.kind === "back") {
+    if (energyRun && energyRun.alarm) {
+      setGameStatus("energyLowAlarm", null, "fail");
+    } else if (step.kind === "back") {
       setGameStatus("searchDeadEnd", { name: robot.name }, "");
     } else if (nearExit(maze, [step.r, step.c])) {
       setGameStatus("searchNearExit", { name: withSubject(robot.name) }, "near");
@@ -1806,6 +1918,7 @@
     stopSearch(false);
     const runId = searchRuntime.runId;
     state.searching = true;
+    state.energySuccess = false;
     state.robotPos = maze.start.slice();
     lastSearchStats = null;
     setPrizeResult([]);
@@ -1824,6 +1937,7 @@
     startPromoRotation(robot);
     setGameStatus("searching", { name: withSubject(robot.name) }, "");
     const steps = window.MazeEngine.buildSearchSteps(maze);
+    beginEnergyRun(steps.length);
     updateSearchStats(1, 1, 0);
     searchRuntime.timer = window.setTimeout(function () {
       playSearchStep(maze, steps, 1, runId);
@@ -1835,7 +1949,9 @@
     const maze = selectedMaze();
     const robot = selectedRobot();
     state.awardedThisRun = false;
+    state.energySuccess = false;
     lastSearchStats = null;
+    resetEnergy();
     setPrizeResult([]);
     showPrizeClaimButton(false);
     renderBanner(els.gameAdBanner, robot);
@@ -2054,7 +2170,7 @@
   }
 
   async function awardPrize(maze) {
-    if (!maze.solvable || state.awardedThisRun) return;
+    if (!state.energySuccess || state.awardedThisRun) return;
     if (state.user && state.user.role === "company") {
       setPrizeResult([{ key: "companyNoPrize" }]);
       return;
@@ -2067,7 +2183,7 @@
           const payload = await window.RoboApi.prize({
             mazeId: maze.id,
             robotId: robot.id,
-            solvable: maze.solvable,
+            solvable: true,
           });
           state.awardedThisRun = true;
           applyRemoteState(payload);
@@ -2243,6 +2359,7 @@
       els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
     }
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
+    if (els.energyChargeButton) els.energyChargeButton.addEventListener("click", chargeEnergy);
     document.getElementById("gameRobotSelectButton").addEventListener("click", () => showScreen("robots"));
     document.getElementById("prizeClaimButton").addEventListener("click", async () => {
       const maze = selectedMaze();
