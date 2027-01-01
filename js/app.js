@@ -1671,20 +1671,31 @@
     const robot = selectedRobot();
     if (!maze || !robot) {
       els.robotToken.hidden = true;
+      els.robotToken.classList.remove("siren-on");
       return;
     }
     const gridSize = maze.grid.length;
     els.gameRobotImage.src = robotImageUrl(robot);
     els.gameRobotImage.alt = robot.name;
+    const started = els.robotToken.hidden;
     els.robotToken.hidden = false;
     els.robotToken.classList.toggle("searching", state.searching);
     els.robotToken.style.left = cellToPercent(col, gridSize) + "%";
     els.robotToken.style.top = cellToPercent(row, gridSize) + "%";
+    if (started) startSirenFlash();
+  }
+
+  function startSirenFlash() {
+    if (!els.robotToken) return;
+    els.robotToken.classList.remove("siren-on");
+    void els.robotToken.offsetWidth;
+    els.robotToken.classList.add("siren-on");
   }
 
   function placeRobot() {
     if (!state.robotPos) {
       els.robotToken.hidden = true;
+      els.robotToken.classList.remove("siren-on");
       return;
     }
     placeRobotAt(state.robotPos[0], state.robotPos[1]);
@@ -1969,6 +1980,7 @@
     lastSearchStats = null;
     setPrizeResult([]);
     showPrizeClaimButton(false);
+    startSirenFlash();
     searchRuntime.view = {
       visited: {},
       dead: {},
@@ -2012,6 +2024,7 @@
       setGameStatus("generatingMazes", null, "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
+      els.robotToken.classList.remove("siren-on");
       setSearchButton("start");
       els.startSearchButton.disabled = true;
       return;
@@ -2029,12 +2042,14 @@
       setGameStatus("pickRobotOnSelect", null, "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
+      els.robotToken.classList.remove("siren-on");
       setSearchButton("start");
       els.startSearchButton.disabled = true;
       return;
     }
     state.robotPos = maze.start.slice();
     placeRobot();
+    startSirenFlash();
     drawSearchTrail();
     els.searchStats.textContent = t("searchIdle");
     setGameStatus("", null, "");
