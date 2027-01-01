@@ -168,7 +168,7 @@
       prizePiPending: "WWC 상금은 기록되었습니다. Pi 지급 상태: {reason}",
       prizePiUnconfigured: "서버에 Pi API 키와 앱 지갑 시드가 없어 Pi 지급을 완료하지 못했습니다.",
       registerTitle: "로봇등록",
-      registerDesc: "월 구독료 30만원을 Pi로 낸 로봇 회사가 광고할 로봇을 등록합니다. 로봇 이미지는 휴대폰 갤러리에서 고르며, 512 × 512 픽셀로 맞춰 저장됩니다. 업로드한 로봇 이미지와 자료는 모의 로봇선택 칸을 한 개씩 교체합니다.",
+      registerDesc: "월구독료 4000 pi 로 낸 로봇 회사가 광고할 로봇을 등록합니다. 로봇 이미지는 휴대폰 갤러리에서 고르며, 512 × 512 픽셀로 맞춰 저장됩니다. 업로드한 로봇 이미지와 자료는 모의 로봇선택 칸을 한 개씩 교체합니다.",
       makerCompany: "제조회사",
       companyHomepage: "회사 홈페이지 주소",
       companyHomepagePlaceholder: "https://회사홈페이지",
