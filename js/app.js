@@ -53,6 +53,7 @@
     selectedMazeId: null,
     selectedRobotId: null,
     robotPos: null,
+    facing: [1, 0],
     user: null,
     robots: DEFAULT_ROBOTS.slice(),
     companies: COMPANIES.slice(),
@@ -104,7 +105,7 @@
     statRobot: document.getElementById("statRobot"),
     statDailyPrize: document.getElementById("statDailyPrize"),
     statWallet: document.getElementById("statWallet"),
-    gameMazeImage: document.getElementById("gameMazeImage"),
+    forestView: document.getElementById("forestView"),
     gameRobotImage: document.getElementById("gameRobotImage"),
     robotToken: document.getElementById("robotToken"),
     gameStatus: document.getElementById("gameStatus"),
@@ -113,7 +114,6 @@
     prizeResult: document.getElementById("prizeResult"),
     prizeClaimButton: document.getElementById("prizeClaimButton"),
     gameStage: document.getElementById("gameStage"),
-    mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
     startSearchButton: document.getElementById("startSearchButton"),
     gameRobotSelectButton: document.getElementById("gameRobotSelectButton"),
@@ -645,6 +645,13 @@
 
   function robotImageUrl(robot) {
     return robot.imageUrl || svgUrl(robotSvg(robot));
+  }
+
+  function forestRobotSrc(robot) {
+    if (!robot) return "";
+    const src = robot.imageUrl ? String(robot.imageUrl) : "";
+    if (src && src.length >= 500) return src;
+    return svgUrl(robotSvg(robot));
   }
 
   function promoImagesFor(robot) {
@@ -1524,25 +1531,61 @@
     placeRobot();
   }
 
+  function updateFacing(from, to) {
+    const dr = to[0] - from[0];
+    const dc = to[1] - from[1];
+    if (!dr && !dc) return;
+    state.facing = [dr === 0 ? 0 : dr > 0 ? 1 : -1, dc === 0 ? 0 : dc > 0 ? 1 : -1];
+  }
+
+  function faceOpenPath(maze, pos) {
+    const start = pos || (maze && maze.start) || [1, 1];
+    const dirs = [
+      [0, 1],
+      [1, 0],
+      [0, -1],
+      [-1, 0],
+    ];
+    for (let i = 0; i < dirs.length; i += 1) {
+      const row = start[0] + dirs[i][0];
+      const col = start[1] + dirs[i][1];
+      if (maze && maze.grid && maze.grid[row] && maze.grid[row][col] === 0) {
+        state.facing = dirs[i];
+        return;
+      }
+    }
+    state.facing = [0, 1];
+  }
+
+  function renderForest(row, col) {
+    const maze = selectedMaze();
+    const robot = selectedRobot();
+    if (els.robotToken) els.robotToken.hidden = true;
+    if (!window.ForestView || !els.forestView) return;
+    window.ForestView.render(els.forestView, {
+      maze: maze,
+      robotPos: row == null || col == null ? state.robotPos || (maze && maze.start) : [row, col],
+      facing: state.facing || [1, 0],
+      view: searchRuntime.view,
+      robotSrc: forestRobotSrc(robot),
+    });
+  }
+
   function placeRobotAt(row, col) {
     const maze = selectedMaze();
     const robot = selectedRobot();
     if (!maze || !robot) {
-      els.robotToken.hidden = true;
+      if (els.robotToken) els.robotToken.hidden = true;
+      renderForest();
       return;
     }
-    const gridSize = maze.grid.length;
-    els.gameRobotImage.src = robotImageUrl(robot);
-    els.gameRobotImage.alt = robot.name;
-    els.robotToken.hidden = false;
-    els.robotToken.classList.toggle("searching", state.searching);
-    els.robotToken.style.left = cellToPercent(col, gridSize) + "%";
-    els.robotToken.style.top = cellToPercent(row, gridSize) + "%";
+    renderForest(row, col);
   }
 
   function placeRobot() {
     if (!state.robotPos) {
-      els.robotToken.hidden = true;
+      if (els.robotToken) els.robotToken.hidden = true;
+      renderForest();
       return;
     }
     placeRobotAt(state.robotPos[0], state.robotPos[1]);
@@ -1553,44 +1596,7 @@
   }
 
   function drawSearchTrail() {
-    const canvas = els.mazeTrail;
-    const stage = els.gameStage;
-    const maze = selectedMaze();
-    if (!canvas || !stage) return;
-    const size = stage.clientWidth || 320;
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(size * dpr);
-    canvas.height = Math.round(size * dpr);
-    const ctx = canvas.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size, size);
-    if (!maze || !searchRuntime.view) return;
-    const gridSize = maze.grid.length;
-    const cell = size / gridSize;
-    const view = searchRuntime.view;
-
-    function paint(map, color) {
-      Object.keys(map).forEach((key) => {
-        const parts = key.split(",");
-        const r = Number(parts[0]);
-        const c = Number(parts[1]);
-        ctx.fillStyle = color;
-        ctx.fillRect(c * cell + cell * 0.18, r * cell + cell * 0.18, cell * 0.64, cell * 0.64);
-      });
-    }
-
-    paint(view.visited, "rgba(52, 152, 219, 0.55)");
-    paint(view.dead, "rgba(231, 76, 60, 0.7)");
-    (view.path || []).forEach((pos) => {
-      ctx.fillStyle = "rgba(241, 196, 15, 0.85)";
-      ctx.fillRect(pos[1] * cell + cell * 0.22, pos[0] * cell + cell * 0.22, cell * 0.56, cell * 0.56);
-    });
-    if (view.successPath) {
-      view.successPath.forEach((pos) => {
-        ctx.fillStyle = "rgba(46, 204, 113, 0.9)";
-        ctx.fillRect(pos[1] * cell + cell * 0.16, pos[0] * cell + cell * 0.16, cell * 0.68, cell * 0.68);
-      });
-    }
+    renderForest();
   }
 
   function updateSearchStats(stepCount, visited, deadEnds) {
@@ -1661,6 +1667,7 @@
       placeRobotAt(to[0], to[1]);
       done();
     }
+    updateFacing(from, to);
     function frame(now) {
       if (finished || runId !== searchRuntime.runId) return;
       const t = Math.min(1, (now - started) / duration);
@@ -1760,9 +1767,9 @@
   function showSelectedMaze() {
     const maze = selectedMaze();
     if (!maze) return;
-    if (!maze.imageUrl) maze.imageUrl = window.MazeEngine.mazeToDataUrl(maze);
-    els.gameMazeImage.src = maze.imageUrl;
     state.awardedThisRun = false;
+    faceOpenPath(maze, maze.start);
+    renderForest();
     window.requestAnimationFrame(fitGameMaze);
   }
 
@@ -1807,6 +1814,7 @@
     const runId = searchRuntime.runId;
     state.searching = true;
     state.robotPos = maze.start.slice();
+    faceOpenPath(maze, maze.start);
     lastSearchStats = null;
     setPrizeResult([]);
     showPrizeClaimButton(false);
@@ -1844,7 +1852,7 @@
       logo.addEventListener("load", fitGameMaze, { once: true });
     }
     if (!maze) {
-      els.gameMazeImage.removeAttribute("src");
+      renderForest();
       els.gameIntro.textContent = "";
       els.gameIntro.hidden = true;
       setGameStatus("generatingMazes", null, "");
@@ -1854,8 +1862,8 @@
       els.startSearchButton.disabled = true;
       return;
     }
-    if (!maze.imageUrl) maze.imageUrl = window.MazeEngine.mazeToDataUrl(maze);
-    els.gameMazeImage.src = maze.imageUrl;
+    faceOpenPath(maze, maze.start);
+    renderForest();
     if (robot) {
       els.gameIntro.hidden = false;
       els.gameIntro.textContent = typeLabel(robot.type) + " " + robot.name;
