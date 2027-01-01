@@ -54,6 +54,8 @@
     selectedRobotId: null,
     robotPos: null,
     facing: [1, 0],
+    walkAdvance: 0,
+    walkReverse: false,
     user: null,
     robots: DEFAULT_ROBOTS.slice(),
     companies: COMPANIES.slice(),
@@ -1557,29 +1559,34 @@
     state.facing = [0, 1];
   }
 
-  function renderForest(row, col) {
+  function renderForest() {
     const maze = selectedMaze();
     const robot = selectedRobot();
     if (els.robotToken) els.robotToken.hidden = true;
     if (!window.ForestView || !els.forestView) return;
+    const view = searchRuntime.view;
     window.ForestView.render(els.forestView, {
       maze: maze,
-      robotPos: row == null || col == null ? state.robotPos || (maze && maze.start) : [row, col],
+      robotPos: state.robotPos || (maze && maze.start) || [1, 1],
       facing: state.facing || [1, 0],
-      view: searchRuntime.view,
+      view: view,
       robotSrc: forestRobotSrc(robot),
+      advance: state.walkAdvance || 0,
+      reverse: Boolean(state.walkReverse),
+      stepCount: view && view.visited ? Object.keys(view.visited).length : 1,
     });
   }
 
   function placeRobotAt(row, col) {
     const maze = selectedMaze();
     const robot = selectedRobot();
+    if (row != null && col != null) state.robotPos = [row, col];
     if (!maze || !robot) {
       if (els.robotToken) els.robotToken.hidden = true;
       renderForest();
       return;
     }
-    renderForest(row, col);
+    renderForest();
   }
 
   function placeRobot() {
@@ -1637,6 +1644,8 @@
       searchRuntime.frame = 0;
     }
     state.searching = false;
+    state.walkAdvance = 0;
+    state.walkReverse = false;
     stopPromoRotation();
     els.robotToken.classList.remove("searching");
     if (!keepTrail) {
@@ -1650,7 +1659,7 @@
     return Math.abs(pos[0] - maze.end[0]) + Math.abs(pos[1] - maze.end[1]) <= 6;
   }
 
-  function animateRobotMove(from, to, duration, runId, done) {
+  function animateRobotMove(from, to, duration, runId, done, reverse) {
     const started = performance.now();
     let finished = false;
     function finishMove() {
@@ -1664,16 +1673,19 @@
         window.clearTimeout(searchRuntime.timer);
         searchRuntime.timer = 0;
       }
+      state.walkAdvance = 0;
+      state.walkReverse = false;
       placeRobotAt(to[0], to[1]);
       done();
     }
     updateFacing(from, to);
+    state.robotPos = from.slice();
+    state.walkReverse = Boolean(reverse);
     function frame(now) {
       if (finished || runId !== searchRuntime.runId) return;
       const t = Math.min(1, (now - started) / duration);
-      const row = from[0] + (to[0] - from[0]) * t;
-      const col = from[1] + (to[1] - from[1]) * t;
-      placeRobotAt(row, col);
+      state.walkAdvance = t;
+      renderForest();
       if (t < 1) {
         searchRuntime.frame = window.requestAnimationFrame(frame);
       } else {
@@ -1761,13 +1773,15 @@
       afterMove();
       return;
     }
-    animateRobotMove(from, to, searchDelay(), runId, afterMove);
+    animateRobotMove(from, to, searchDelay(), runId, afterMove, step.kind === "back");
   }
 
   function showSelectedMaze() {
     const maze = selectedMaze();
     if (!maze) return;
     state.awardedThisRun = false;
+    state.walkAdvance = 0;
+    state.walkReverse = false;
     faceOpenPath(maze, maze.start);
     renderForest();
     window.requestAnimationFrame(fitGameMaze);
@@ -1814,6 +1828,8 @@
     const runId = searchRuntime.runId;
     state.searching = true;
     state.robotPos = maze.start.slice();
+    state.walkAdvance = 0;
+    state.walkReverse = false;
     faceOpenPath(maze, maze.start);
     lastSearchStats = null;
     setPrizeResult([]);
@@ -1862,6 +1878,8 @@
       els.startSearchButton.disabled = true;
       return;
     }
+    state.walkAdvance = 0;
+    state.walkReverse = false;
     faceOpenPath(maze, maze.start);
     renderForest();
     if (robot) {
