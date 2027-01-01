@@ -1419,9 +1419,6 @@
     view: null,
   };
   const ENERGY_MAX = 100;
-  const ENERGY_AT_ALARM = 16;
-  const ENERGY_AT_HALF = 15;
-  const ENERGY_ALARM_CAP = 18;
   const ENERGY_WIN_CHANCE = 0.01;
   const ENERGY_CHARGE_GAP_MS = 120;
   const ENERGY_LOSE_CHARGE = 0.03;
@@ -1466,14 +1463,13 @@
       elapsed += stepMs;
       if (!alarm && index >= run.alarmStep) {
         alarm = true;
-        value = ENERGY_AT_ALARM;
       }
       if (clickEveryMs && alarm) {
         while (true) {
           const nextAt = lastChargeAt < 0 ? elapsed : lastChargeAt + Math.max(clickEveryMs, ENERGY_CHARGE_GAP_MS);
           if (nextAt > elapsed) break;
           lastChargeAt = nextAt;
-          value = Math.min(ENERGY_ALARM_CAP, value + charge);
+          value = Math.min(ENERGY_MAX, value + charge);
         }
       }
       value -= energyDrainAt({ alarm: alarm, alarmStep: run.alarmStep, halfStep: run.halfStep, drainBefore: run.drainBefore, drainMid: run.drainMid, drainLate: run.drainLate }, index);
@@ -1497,9 +1493,9 @@
     const alarmStep = Math.max(1, Math.floor(totalSteps * 0.2));
     const halfStep = Math.max(alarmStep + 1, Math.floor(totalSteps * 0.5));
     const loseFailStep = Math.max(halfStep + 2, Math.floor(totalSteps * 0.96));
-    const afterHalf = Math.max(1, loseFailStep - halfStep);
     const stepMs = searchDelay() || 84;
-    const maxClicks = Math.max(1, Math.floor((afterHalf * stepMs) / ENERGY_CHARGE_GAP_MS));
+    const maxClicks = Math.max(1, Math.floor(((loseFailStep - alarmStep) * stepMs) / ENERGY_CHARGE_GAP_MS));
+    const slowDrain = (ENERGY_MAX + maxClicks * ENERGY_LOSE_CHARGE + 1.5) / loseFailStep;
     const winRun = Math.random() < ENERGY_WIN_CHANCE;
     const run = {
       value: ENERGY_MAX,
@@ -1508,9 +1504,9 @@
       winRun: winRun,
       alarmStep: alarmStep,
       halfStep: halfStep,
-      drainBefore: (ENERGY_MAX - ENERGY_AT_ALARM) / alarmStep,
-      drainMid: (ENERGY_AT_ALARM - ENERGY_AT_HALF) / Math.max(1, halfStep - alarmStep),
-      drainLate: (ENERGY_ALARM_CAP + maxClicks * ENERGY_LOSE_CHARGE + 1.5) / afterHalf,
+      drainBefore: slowDrain,
+      drainMid: slowDrain,
+      drainLate: slowDrain,
       charge: ENERGY_LOSE_CHARGE,
       lastChargeAt: 0,
     };
@@ -1527,8 +1523,7 @@
     const now = Date.now();
     if (now - energyRun.lastChargeAt < ENERGY_CHARGE_GAP_MS) return;
     energyRun.lastChargeAt = now;
-    const cap = energyRun.alarm ? ENERGY_ALARM_CAP : ENERGY_MAX;
-    energyRun.value = Math.min(cap, energyRun.value + energyRun.charge);
+    energyRun.value = Math.min(ENERGY_MAX, energyRun.value + energyRun.charge);
     renderEnergy();
   }
 
@@ -1536,7 +1531,6 @@
     if (!energyRun || energyRun.failed) return false;
     if (!energyRun.alarm && index >= energyRun.alarmStep) {
       energyRun.alarm = true;
-      energyRun.value = ENERGY_AT_ALARM;
       setEnergyHint(true);
       if (els.energyChargeButton) els.energyChargeButton.disabled = false;
       setGameStatus("energyLowAlarm", null, "fail");
