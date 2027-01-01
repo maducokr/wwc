@@ -1383,11 +1383,7 @@
         "<div><strong>" +
         planName(plan) +
         '</strong><p class="muted">' +
-        t("planMonthly", { amount: subscribeAmount(plan) }) +
-        "<br />" +
         planDesc(plan) +
-        "<br />" +
-        t("planDailyShare", { amount: krwAmount(LEDGER_FEE_KRW) }) +
         "</p></div>";
       button.addEventListener("click", () => {
         state.planId = plan.id;

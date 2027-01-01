@@ -279,6 +279,13 @@ img.maze-image {
   margin: 0 0 4px;
 }
 
+#screen-subscribe .subscribe-fee-line {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
 #screen-subscribe .coin-row {
   margin: 4px 0;
 }
