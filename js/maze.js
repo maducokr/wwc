@@ -3,7 +3,7 @@
   const IMG_SIZE = 512;
   const TOTAL_SOLVABLE = 30;
   const TOTAL_UNSOLVABLE = 2970;
-  const COLOR_WALL = [20, 20, 20];
+  const COLOR_WALL = [31, 111, 235];
   const COLOR_PATH = [255, 255, 255];
   const COLOR_START = [46, 204, 113];
   const COLOR_END = [231, 76, 60];
