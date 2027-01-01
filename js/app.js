@@ -1457,7 +1457,7 @@
   }
 
   function simulateEnergyFinish(totalSteps, run, charge, clickEveryMs) {
-    const stepMs = searchDelay() || 42;
+    const stepMs = searchDelay() || 84;
     let value = ENERGY_MAX;
     let alarm = false;
     let lastChargeAt = -1e9;
@@ -1498,7 +1498,7 @@
     const halfStep = Math.max(alarmStep + 1, Math.floor(totalSteps * 0.5));
     const loseFailStep = Math.max(halfStep + 2, Math.floor(totalSteps * 0.96));
     const afterHalf = Math.max(1, loseFailStep - halfStep);
-    const stepMs = searchDelay() || 42;
+    const stepMs = searchDelay() || 84;
     const maxClicks = Math.max(1, Math.floor((afterHalf * stepMs) / ENERGY_CHARGE_GAP_MS));
     const winRun = Math.random() < ENERGY_WIN_CHANCE;
     const run = {
@@ -1555,7 +1555,7 @@
   }
 
   function searchDelay() {
-    return Math.round(speedLerp(70, 14, 50));
+    return Math.round(speedLerp(70, 14, 50)) * 2;
   }
 
   let lastGameStatus = { key: "", vars: null, tone: "" };
