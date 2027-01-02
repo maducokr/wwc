@@ -653,6 +653,46 @@
     return robot.imageUrl || svgUrl(robotSvg(robot));
   }
 
+  const robotAvatarCache = {};
+  let energyHintRenderId = 0;
+
+  function loadImageSrc(src) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("avatar"));
+      image.src = src;
+    });
+  }
+
+  function robotAvatarUrl(robot) {
+    const source = robotImageUrl(robot);
+    const key = String((robot && robot.id) || "") + "|" + source;
+    if (robotAvatarCache[key]) return Promise.resolve(robotAvatarCache[key]);
+    return loadImageSrc(source).then((image) => {
+      const size = 64;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      ctx.fillStyle = "#f4f4f5";
+      ctx.fillRect(0, 0, size, size);
+      const width = image.naturalWidth || image.width || size;
+      const height = image.naturalHeight || image.height || size;
+      const side = Math.min(width, height) || size;
+      const sx = (width - side) / 2;
+      const sy = (height - side) / 2;
+      ctx.drawImage(image, sx, sy, side, side, 0, 0, size, size);
+      const url = canvas.toDataURL("image/png");
+      robotAvatarCache[key] = url;
+      return url;
+    });
+  }
+
   function promoImagesFor(robot) {
     const uploaded = Array.isArray(robot && robot.promoImages)
       ? robot.promoImages.filter((item) => String(item || "").indexOf("data:image/") === 0)
@@ -1456,9 +1496,30 @@
   function setEnergyHint(alarm) {
     if (els.energyHint) {
       els.energyHint.hidden = false;
-      els.energyHint.setAttribute("data-i18n", "energyChargeHint");
-      els.energyHint.textContent = t("energyChargeHint");
+      els.energyHint.removeAttribute("data-i18n");
       els.energyHint.classList.toggle("alarm", alarm);
+      const robot = selectedRobot();
+      const renderId = ++energyHintRenderId;
+      if (!robot) {
+        els.energyHint.textContent = t("energyChargeHint");
+      } else {
+        const before = t("energyChargeHintBefore");
+        const after = t("energyChargeHintAfter");
+        els.energyHint.textContent = "";
+        if (before) els.energyHint.appendChild(document.createTextNode(before));
+        const avatar = document.createElement("img");
+        avatar.className = "energy-hint-avatar";
+        avatar.alt = robot.name;
+        avatar.src = robotImageUrl(robot);
+        els.energyHint.appendChild(avatar);
+        if (after) els.energyHint.appendChild(document.createTextNode(after));
+        robotAvatarUrl(robot)
+          .then((url) => {
+            if (renderId !== energyHintRenderId || !avatar.isConnected) return;
+            avatar.src = url;
+          })
+          .catch(() => {});
+      }
     }
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
     if (els.energyChargeTrack) els.energyChargeTrack.classList.toggle("alarm", alarm);
