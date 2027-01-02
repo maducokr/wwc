@@ -703,10 +703,17 @@ app.use((req, res) => {
   res.sendFile(path.join(ROOT, "index.html"));
 });
 
-start().catch((error) => {
-  console.error(error);
-  process.exit(1);
-});
+if (require.main === module) {
+  start().catch((error) => {
+    console.error(error);
+    process.exit(1);
+  });
+}
+
+module.exports = {
+  settleHourBonuses,
+  seoulDateTime,
+};
 
 async function start() {
   if (!process.env.DATABASE_URL) {
@@ -732,6 +739,53 @@ async function start() {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (day_key, time_key, user_id)
     )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS hour_bonus_meta (
+      id INTEGER PRIMARY KEY,
+      cutover_day TEXT NOT NULL
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS hour_bonus_carry (
+      time_key TEXT PRIMARY KEY,
+      carry_usd NUMERIC(18, 4) NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS hour_bonus_settlements (
+      day_key TEXT NOT NULL,
+      time_key TEXT NOT NULL,
+      pool_usd NUMERIC(18, 4) NOT NULL,
+      winner_count INTEGER NOT NULL,
+      carried BOOLEAN NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (day_key, time_key)
+    )
+  `);
+  await pool.query(`
+    DO $$
+    BEGIN
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'hour_bonus_carry' AND column_name = 'hour_key'
+      ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'hour_bonus_carry' AND column_name = 'time_key'
+      ) THEN
+        ALTER TABLE hour_bonus_carry RENAME COLUMN hour_key TO time_key;
+      END IF;
+      IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'hour_bonus_settlements' AND column_name = 'hour_key'
+      ) AND NOT EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_name = 'hour_bonus_settlements' AND column_name = 'time_key'
+      ) THEN
+        ALTER TABLE hour_bonus_settlements RENAME COLUMN hour_key TO time_key;
+      END IF;
+    END $$;
   `);
   await pool.query("UPDATE subscriptions SET price_krw = $1 WHERE price_krw = $2", [LEDGER_FEE_KRW, MONTHLY_FEE_KRW]);
   await pool.query(`
@@ -1476,22 +1530,84 @@ function seoulDateTime(value) {
   const read = (type) => parts.find((part) => part.type === type).value;
   return {
     dayKey: read("year") + "-" + read("month") + "-" + read("day"),
+    hour: read("hour"),
     hm: read("hour") + ":" + read("minute"),
   };
 }
 
+function nextSeoulDayKey(dayKey) {
+  const date = new Date(dayKey + "T00:00:00+09:00");
+  date.setTime(date.getTime() + 24 * 60 * 60 * 1000);
+  return seoulDateTime(date).dayKey;
+}
+
+function isPgPool(db) {
+  return Boolean(db && db instanceof Pool);
+}
+
 async function settleHourBonuses(db) {
+  const ownsClient = isPgPool(db);
+  const client = ownsClient ? await db.connect() : db;
+  try {
+    if (ownsClient) await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(872314)");
+    await settleHourBonusesLocked(client);
+    if (ownsClient) await client.query("COMMIT");
+  } catch (error) {
+    if (ownsClient) await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    if (ownsClient) client.release();
+  }
+}
+
+function subscriptionCountForSlot(subscriptions, dayKey, timeKey) {
+  let count = 0;
+  subscriptions.forEach((row) => {
+    const stamp = seoulDateTime(row.created_at);
+    if (stamp.hm === timeKey && stamp.dayKey <= dayKey) count += 1;
+  });
+  return count;
+}
+
+async function settleHourBonusesLocked(db) {
   const now = seoulDateTime();
+  await db.query(
+    `INSERT INTO hour_bonus_meta (id, cutover_day)
+     VALUES (1, $1)
+     ON CONFLICT (id) DO NOTHING`,
+    [now.dayKey]
+  );
+  const cutoverDay = (
+    await db.query("SELECT cutover_day FROM hour_bonus_meta WHERE id = 1")
+  ).rows[0].cutover_day;
+
   const subscriptions = (
     await db.query("SELECT created_at FROM subscriptions WHERE demo = FALSE")
   ).rows;
-  const slotCounts = {};
-  subscriptions.forEach((row) => {
-    const hm = seoulDateTime(row.created_at).hm;
-    slotCounts[hm] = (slotCounts[hm] || 0) + 1;
+
+  const settledRows = (
+    await db.query("SELECT day_key, time_key FROM hour_bonus_settlements")
+  ).rows;
+  const settled = {};
+  settledRows.forEach((row) => {
+    settled[row.day_key + "T" + row.time_key] = true;
   });
-  const slotKeys = Object.keys(slotCounts);
-  if (!slotKeys.length) return;
+
+  const carryRows = (await db.query("SELECT time_key, carry_usd FROM hour_bonus_carry")).rows;
+  const carry = {};
+  carryRows.forEach((row) => {
+    carry[row.time_key] = Number(row.carry_usd) || 0;
+  });
+
+  const slotSet = {};
+  subscriptions.forEach((row) => {
+    slotSet[seoulDateTime(row.created_at).hm] = true;
+  });
+  Object.keys(carry).forEach((timeKey) => {
+    if (carry[timeKey] > 0 && timeKey.indexOf(":") !== -1) slotSet[timeKey] = true;
+  });
+  const slotKeys = Object.keys(slotSet).sort();
 
   const wins = (
     await db.query(
@@ -1501,52 +1617,110 @@ async function settleHourBonuses(db) {
        ORDER BY created_at ASC`
     )
   ).rows;
-  const groups = {};
+  const winnersBySlot = {};
   wins.forEach((row) => {
     const stamp = seoulDateTime(row.created_at);
-    if (stamp.dayKey > now.dayKey) return;
-    if (stamp.dayKey === now.dayKey && stamp.hm >= now.hm) return;
-    if (!slotCounts[stamp.hm]) return;
     const key = stamp.dayKey + "T" + stamp.hm;
-    if (!groups[key]) groups[key] = { dayKey: stamp.dayKey, hm: stamp.hm, users: {}, records: {} };
-    groups[key].users[row.user_id] = true;
-    groups[key].records[row.user_id] = row;
+    if (!winnersBySlot[key]) winnersBySlot[key] = { users: {}, records: {} };
+    winnersBySlot[key].users[row.user_id] = true;
+    winnersBySlot[key].records[row.user_id] = row;
   });
 
   const priceRow = (await db.query("SELECT wwc_issued FROM platform_state WHERE id = 1")).rows[0] || {};
-  const issued = Number(priceRow.wwc_issued || 0);
-  const keys = Object.keys(groups);
-  for (let i = 0; i < keys.length; i += 1) {
-    const group = groups[keys[i]];
-    const userIds = Object.keys(group.users);
-    if (!userIds.length) continue;
-    const poolUsd = HOUR_BONUS_USD * slotCounts[group.hm];
-    const shareUsd = roundWwc(poolUsd / userIds.length);
-    const shareWwc = usdToWwcAmount(shareUsd, issued);
-    for (let j = 0; j < userIds.length; j += 1) {
-      const userId = userIds[j];
-      const inserted = await db.query(
-        `INSERT INTO hour_bonus_payouts (id, day_key, time_key, user_id, amount, paid_usd)
-         VALUES ($1, $2, $3, $4, $5, $6)
-         ON CONFLICT (day_key, time_key, user_id) DO NOTHING
-         RETURNING id`,
-        [crypto.randomUUID(), group.dayKey, group.hm, userId, shareWwc, shareUsd]
+  let issued = Number(priceRow.wwc_issued || 0);
+
+  for (let dayKey = cutoverDay; dayKey <= now.dayKey; dayKey = nextSeoulDayKey(dayKey)) {
+    for (let i = 0; i < slotKeys.length; i += 1) {
+      const timeKey = slotKeys[i];
+      if (dayKey === now.dayKey && timeKey >= now.hm) continue;
+      const slotKey = dayKey + "T" + timeKey;
+      if (settled[slotKey]) continue;
+      const dailyUsd = HOUR_BONUS_USD * subscriptionCountForSlot(subscriptions, dayKey, timeKey);
+      const carriedUsd = carry[timeKey] || 0;
+      if (dailyUsd <= 0 && carriedUsd <= 0) continue;
+
+      const hourKey = timeKey.slice(0, 2);
+      const legacy = await db.query(
+        `SELECT 1 FROM hour_bonus_payouts
+         WHERE day_key = $1 AND (time_key = $2 OR time_key = $3)
+         LIMIT 1`,
+        [dayKey, timeKey, hourKey]
       );
-      if (!inserted.rows[0]) continue;
-      await db.query("UPDATE users SET wallet_wwc = wallet_wwc + $2 WHERE id = $1", [userId, shareWwc]);
-      await db.query(
-        "UPDATE platform_state SET wwc_issued = wwc_issued + $1, daily_paid = daily_paid + $1, daily_paid_usd = daily_paid_usd + $2 WHERE id = 1",
-        [shareWwc, shareUsd]
-      );
-      const record = group.records[userId];
-      if (record) {
-        await db.query("UPDATE success_records SET prize = prize + $2, paid_usd = paid_usd + $3 WHERE id = $1", [
-          record.id,
-          shareWwc,
-          shareUsd,
-        ]);
+      if (legacy.rows[0]) {
+        await db.query(
+          `INSERT INTO hour_bonus_settlements (day_key, time_key, pool_usd, winner_count, carried)
+           VALUES ($1, $2, $3, 0, FALSE)
+           ON CONFLICT (day_key, time_key) DO NOTHING`,
+          [dayKey, timeKey, dailyUsd + carriedUsd]
+        );
+        settled[slotKey] = true;
+        continue;
       }
+
+      const poolUsd = roundWwc(dailyUsd + carriedUsd);
+      const group = winnersBySlot[slotKey];
+      const userIds = group ? Object.keys(group.users) : [];
+      if (!userIds.length) {
+        carry[timeKey] = poolUsd;
+        await db.query(
+          `INSERT INTO hour_bonus_carry (time_key, carry_usd, updated_at)
+           VALUES ($1, $2, NOW())
+           ON CONFLICT (time_key) DO UPDATE SET carry_usd = EXCLUDED.carry_usd, updated_at = NOW()`,
+          [timeKey, poolUsd]
+        );
+        await db.query(
+          `INSERT INTO hour_bonus_settlements (day_key, time_key, pool_usd, winner_count, carried)
+           VALUES ($1, $2, $3, 0, TRUE)
+           ON CONFLICT (day_key, time_key) DO NOTHING`,
+          [dayKey, timeKey, poolUsd]
+        );
+        settled[slotKey] = true;
+        continue;
+      }
+
+      const shareUsd = roundWwc(poolUsd / userIds.length);
+      const shareWwc = usdToWwcAmount(shareUsd, issued);
+      for (let j = 0; j < userIds.length; j += 1) {
+        const userId = userIds[j];
+        const inserted = await db.query(
+          `INSERT INTO hour_bonus_payouts (id, day_key, time_key, user_id, amount, paid_usd)
+           VALUES ($1, $2, $3, $4, $5, $6)
+           ON CONFLICT (day_key, time_key, user_id) DO NOTHING
+           RETURNING id`,
+          [crypto.randomUUID(), dayKey, timeKey, userId, shareWwc, shareUsd]
+        );
+        if (!inserted.rows[0]) continue;
+        await db.query("UPDATE users SET wallet_wwc = wallet_wwc + $2 WHERE id = $1", [userId, shareWwc]);
+        await db.query(
+          "UPDATE platform_state SET wwc_issued = wwc_issued + $1, daily_paid = daily_paid + $1, daily_paid_usd = daily_paid_usd + $2 WHERE id = 1",
+          [shareWwc, shareUsd]
+        );
+        issued = roundWwc(issued + shareWwc);
+        const record = group.records[userId];
+        if (record) {
+          await db.query("UPDATE success_records SET prize = prize + $2, paid_usd = paid_usd + $3 WHERE id = $1", [
+            record.id,
+            shareWwc,
+            shareUsd,
+          ]);
+        }
+      }
+      carry[timeKey] = 0;
+      await db.query(
+        `INSERT INTO hour_bonus_carry (time_key, carry_usd, updated_at)
+         VALUES ($1, 0, NOW())
+         ON CONFLICT (time_key) DO UPDATE SET carry_usd = 0, updated_at = NOW()`,
+        [timeKey]
+      );
+      await db.query(
+        `INSERT INTO hour_bonus_settlements (day_key, time_key, pool_usd, winner_count, carried)
+         VALUES ($1, $2, $3, $4, FALSE)
+         ON CONFLICT (day_key, time_key) DO NOTHING`,
+        [dayKey, timeKey, poolUsd, userIds.length]
+      );
+      settled[slotKey] = true;
     }
+    if (dayKey === now.dayKey) break;
   }
 }
 

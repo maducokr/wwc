@@ -128,6 +128,27 @@ CREATE TABLE IF NOT EXISTS hour_bonus_payouts (
   UNIQUE (day_key, time_key, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS hour_bonus_meta (
+  id INTEGER PRIMARY KEY,
+  cutover_day TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS hour_bonus_carry (
+  time_key TEXT PRIMARY KEY,
+  carry_usd NUMERIC(18, 4) NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS hour_bonus_settlements (
+  day_key TEXT NOT NULL,
+  time_key TEXT NOT NULL,
+  pool_usd NUMERIC(18, 4) NOT NULL,
+  winner_count INTEGER NOT NULL,
+  carried BOOLEAN NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (day_key, time_key)
+);
+
 CREATE INDEX IF NOT EXISTS success_records_created_at_idx ON success_records (created_at DESC);
 CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions (user_id);
 CREATE INDEX IF NOT EXISTS pi_payments_user_id_idx ON pi_payments (user_id);
