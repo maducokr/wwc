@@ -1455,8 +1455,9 @@
 
   function setEnergyHint(alarm) {
     if (els.energyHint) {
-      els.energyHint.hidden = true;
-      els.energyHint.textContent = "";
+      els.energyHint.hidden = false;
+      els.energyHint.setAttribute("data-i18n", "energyChargeHint");
+      els.energyHint.textContent = t("energyChargeHint");
       els.energyHint.classList.toggle("alarm", alarm);
     }
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
