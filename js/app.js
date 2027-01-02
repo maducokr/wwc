@@ -119,7 +119,6 @@
     energyHint: document.getElementById("energyHint"),
     energyTrack: document.getElementById("energyTrack"),
     energyFill: document.getElementById("energyFill"),
-    energyChargeButton: document.getElementById("energyChargeButton"),
     startSearchButton: document.getElementById("startSearchButton"),
     gameRobotSelectButton: document.getElementById("gameRobotSelectButton"),
     searchControls: document.getElementById("searchControls"),
@@ -1417,8 +1416,10 @@
   const ENERGY_MAX = 100;
   const ENERGY_WIN_CHANCE = 0.01;
   const ENERGY_CHARGE_GAP_MS = 120;
+  const ENERGY_AUTO_CHARGE_MS = 250;
   const ENERGY_LOSE_CHARGE = 0.03;
   let energyRun = null;
+  let energyAutoTimer = 0;
 
   function renderEnergy() {
     const value = energyRun ? Math.max(0, Math.min(ENERGY_MAX, energyRun.value)) : ENERGY_MAX;
@@ -1426,20 +1427,38 @@
     if (els.energyTrack) els.energyTrack.setAttribute("aria-valuenow", String(Math.round(value)));
   }
 
+  function stopAutoCharge() {
+    if (energyAutoTimer) {
+      window.clearInterval(energyAutoTimer);
+      energyAutoTimer = 0;
+    }
+  }
+
+  function startAutoCharge() {
+    stopAutoCharge();
+    chargeEnergy();
+    energyAutoTimer = window.setInterval(function () {
+      if (!state.searching || !energyRun || !energyRun.alarm || energyRun.failed) {
+        stopAutoCharge();
+        return;
+      }
+      chargeEnergy();
+    }, ENERGY_AUTO_CHARGE_MS);
+  }
+
   function setEnergyHint(alarm) {
     if (!els.energyHint) return;
-    const key = alarm ? "energyLowAlarm" : "energyChargeHint";
-    els.energyHint.setAttribute("data-i18n", key);
-    els.energyHint.textContent = t(key);
+    els.energyHint.setAttribute("data-i18n", "energyChargeHint");
+    els.energyHint.textContent = t("energyChargeHint");
     els.energyHint.classList.toggle("alarm", alarm);
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
   }
 
   function resetEnergy() {
+    stopAutoCharge();
     energyRun = null;
     state.energySuccess = false;
     setEnergyHint(false);
-    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
     renderEnergy();
   }
 
@@ -1450,7 +1469,7 @@
   }
 
   function simulateEnergyFinish(totalSteps, run, charge, clickEveryMs) {
-    const stepMs = searchDelay() || 84;
+    const stepMs = searchDelay() || 168;
     let value = ENERGY_MAX;
     let alarm = false;
     let lastChargeAt = -1e9;
@@ -1489,7 +1508,7 @@
     const alarmStep = Math.max(1, Math.floor(totalSteps * 0.2));
     const halfStep = Math.max(alarmStep + 1, Math.floor(totalSteps * 0.5));
     const loseFailStep = Math.max(halfStep + 2, Math.floor(totalSteps * 0.96));
-    const stepMs = searchDelay() || 84;
+    const stepMs = searchDelay() || 168;
     const maxClicks = Math.max(1, Math.floor(((loseFailStep - alarmStep) * stepMs) / ENERGY_CHARGE_GAP_MS));
     const slowDrain = (ENERGY_MAX + maxClicks * ENERGY_LOSE_CHARGE + 1.5) / loseFailStep;
     const winRun = Math.random() < ENERGY_WIN_CHANCE;
@@ -1510,7 +1529,7 @@
     energyRun = run;
     state.energySuccess = false;
     setEnergyHint(false);
-    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    stopAutoCharge();
     renderEnergy();
   }
 
@@ -1528,8 +1547,8 @@
     if (!energyRun.alarm && index >= energyRun.alarmStep) {
       energyRun.alarm = true;
       setEnergyHint(true);
-      if (els.energyChargeButton) els.energyChargeButton.disabled = false;
       setGameStatus("energyLowAlarm", null, "fail");
+      startAutoCharge();
     }
     if (index > 0) {
       energyRun.value -= energyDrainAt(energyRun, index);
@@ -1538,14 +1557,14 @@
     renderEnergy();
     if (energyRun.value <= 0) {
       energyRun.failed = true;
-      if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+      stopAutoCharge();
       return false;
     }
     return true;
   }
 
   function searchDelay() {
-    return Math.round(speedLerp(70, 14, 50)) * 2;
+    return Math.round(speedLerp(70, 14, 50)) * 4;
   }
 
   let lastGameStatus = { key: "", vars: null, tone: "" };
@@ -1608,7 +1627,6 @@
     if (els.prizeClaimButton && !els.prizeClaimButton.hidden) {
       els.prizeClaimButton.textContent = t("prizeClaim");
     }
-    if (els.energyChargeButton) els.energyChargeButton.textContent = t("energyCharge");
     setEnergyHint(Boolean(energyRun && energyRun.alarm && state.searching));
   }
 
@@ -1776,7 +1794,7 @@
     state.searching = false;
     stopPromoRotation();
     els.robotToken.classList.remove("searching");
-    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    stopAutoCharge();
     if (!keepTrail) {
       searchRuntime.view = null;
       drawSearchTrail();
@@ -1826,7 +1844,7 @@
     state.searching = false;
     stopPromoRotation();
     els.robotToken.classList.remove("searching");
-    if (els.energyChargeButton) els.energyChargeButton.disabled = true;
+    stopAutoCharge();
     setEnergyHint(false);
     state.robotPos = [step.r, step.c];
     placeRobot();
@@ -2410,7 +2428,6 @@
       els.companyGameButton.addEventListener("click", () => showScreen("game", { keepMaze: true }));
     }
     document.getElementById("startSearchButton").addEventListener("click", startSearch);
-    if (els.energyChargeButton) els.energyChargeButton.addEventListener("click", chargeEnergy);
     document.getElementById("gameRobotSelectButton").addEventListener("click", () => showScreen("robots"));
     document.getElementById("prizeClaimButton").addEventListener("click", async () => {
       const maze = selectedMaze();

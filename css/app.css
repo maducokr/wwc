@@ -1219,8 +1219,8 @@ html[dir="rtl"] .guide-block h2 {
   position: absolute;
   z-index: 3;
   width: calc(100% / 33 * 2.1);
-  height: calc(100% / 33 * 5.2);
-  transform: translate(-50%, -80%);
+  height: calc(100% / 33 * 2.1);
+  transform: translate(-50%, -50%);
   pointer-events: none;
   transition: none;
   overflow: visible;
@@ -1231,122 +1231,24 @@ html[dir="rtl"] .guide-block h2 {
   left: 0;
   bottom: 0;
   width: 100%;
-  height: calc(100% * 2.1 / 5.2);
-  object-fit: contain;
-  background: transparent;
-  border-radius: 0;
-}
-
-.robot-siren {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% * 1.85 / 5.2);
-  width: 118%;
-  height: calc(100% * 3.35 / 5.2);
-  transform: translateX(-50%);
-  overflow: visible;
-  z-index: 2;
-}
-
-.robot-token .siren-lamp {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 100%;
   height: 100%;
-  max-width: none;
   object-fit: contain;
-  object-position: center bottom;
-  transform: translateX(-50%);
   background: transparent;
   border-radius: 0;
-  filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.8));
 }
 
-.siren-burst,
-.siren-core,
-.siren-lamp-flash {
-  position: absolute;
-  left: 50%;
-  border-radius: 50%;
-  pointer-events: none;
+.robot-token.siren-on #gameRobotImage {
+  animation: robot-flash 0.34s steps(2, end) infinite;
 }
 
-.robot-token.siren-on .siren-burst {
-  top: 42%;
-  width: calc(100% * 22 / 1.18 / 2.1);
-  height: auto;
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(
-    circle,
-    #ffffff 0%,
-    rgba(255, 255, 255, 1) 8%,
-    rgba(232, 246, 255, 0.98) 18%,
-    rgba(255, 255, 255, 0.82) 32%,
-    rgba(186, 224, 255, 0.48) 50%,
-    rgba(255, 255, 255, 0.18) 64%,
-    rgba(255, 255, 255, 0) 76%
-  );
-  box-shadow:
-    0 0 18px 8px rgba(255, 255, 255, 0.95),
-    0 0 42px 18px rgba(210, 236, 255, 0.7),
-    0 0 78px 28px rgba(255, 255, 255, 0.35);
-  animation: siren-spread 0.34s ease-out infinite;
-}
-
-.robot-token.siren-on .siren-core {
-  top: 42%;
-  width: 280%;
-  height: auto;
-  aspect-ratio: 1 / 1;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(
-    circle,
-    #ffffff 0%,
-    rgba(255, 255, 255, 1) 34%,
-    rgba(220, 242, 255, 0.9) 58%,
-    rgba(255, 255, 255, 0) 78%
-  );
-  box-shadow: 0 0 22px 10px rgba(255, 255, 255, 1);
-  animation: siren-core 0.34s steps(2, end) infinite;
-}
-
-.robot-token.siren-on .siren-lamp-flash {
-  top: 22%;
-  width: 96%;
-  height: 42%;
-  transform: translate(-50%, -50%);
-  background: radial-gradient(circle, #ffffff 0%, rgba(255, 255, 255, 0.95) 46%, rgba(255, 255, 255, 0) 76%);
-  box-shadow: 0 0 16px 6px rgba(255, 255, 255, 0.95);
-  animation: siren-core 0.34s steps(2, end) infinite;
-}
-
-.siren-burst,
-.siren-core,
-.siren-lamp-flash {
-  opacity: 0;
-}
-
-@keyframes siren-spread {
-  0% {
-    opacity: 1;
-    transform: translate(-50%, -50%) scale(0.28);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(1);
-  }
-}
-
-@keyframes siren-core {
+@keyframes robot-flash {
   0%,
   16% {
-    opacity: 1;
+    filter: brightness(3.7) drop-shadow(0 0 15px #ffffff) drop-shadow(0 0 36px rgba(255, 255, 255, 0.95));
   }
   17%,
   100% {
-    opacity: 0.08;
+    filter: brightness(1);
   }
 }
 
@@ -1397,25 +1299,6 @@ html[dir="rtl"] .guide-block h2 {
   height: 100%;
   background: #e11d48;
   transform-origin: left center;
-}
-
-.energy-charge {
-  min-width: 62px;
-  height: 24px;
-  flex: 0 0 auto;
-  border: 1px solid #e11d48;
-  border-radius: 999px;
-  background: #ffffff;
-  color: #e11d48;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: inherit;
-  padding: 2px 8px;
-}
-
-.energy-charge:disabled {
-  opacity: 0.45;
 }
 
 @keyframes energy-blink {
@@ -1488,6 +1371,7 @@ html[dir="rtl"] .guide-block h2 {
 
 .search-controls.split {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: center;
   align-items: center;
