@@ -892,6 +892,22 @@
     return name + "이(가)";
   }
 
+  function avatarStatusName(robot, withParticle) {
+    if (!robot || !robot.name) return "";
+    const name = robot.name + " " + t("avatarLabel");
+    return withParticle ? withSubject(name) : name;
+  }
+
+  function gameStatusVars(key, vars) {
+    const robot = selectedRobot();
+    if (!robot) return vars || null;
+    if (key === "searchDeadEnd") return { name: avatarStatusName(robot, false) };
+    if (key === "searching" || key === "searchNearExit" || key === "searchFound") {
+      return { name: avatarStatusName(robot, true) };
+    }
+    return vars || null;
+  }
+
   function selectedRobot() {
     return state.robots.find((robot) => robot.id === state.selectedRobotId) || null;
   }
@@ -1757,7 +1773,7 @@
     } else if (els.searchStats) {
       els.searchStats.textContent = t("searchIdle");
     }
-    setGameStatus(lastGameStatus.key, lastGameStatus.vars, lastGameStatus.tone);
+    setGameStatus(lastGameStatus.key, gameStatusVars(lastGameStatus.key, lastGameStatus.vars), lastGameStatus.tone);
     setPrizeResult(lastPrizeParts);
     if (state.searching) setSearchButton("running");
     else if (els.searchControls && els.searchControls.classList.contains("split")) setSearchButton("again");
@@ -1989,7 +2005,7 @@
     if (step.kind === "found") {
       searchRuntime.view.successPath = step.path.slice();
       drawSearchTrail();
-      setGameStatus("searchFound", { name: withSubject(selectedRobot().name) }, "ok");
+      setGameStatus("searchFound", { name: avatarStatusName(selectedRobot(), true) }, "ok");
       setSearchButton("again");
       state.energySuccess = Boolean(energyRun && energyRun.value > 0 && !energyRun.failed);
       if (state.user && state.user.role === "company") {
@@ -2048,11 +2064,11 @@
       return;
     }
     if (step.kind === "back") {
-      setGameStatus("searchDeadEnd", { name: robot.name }, "");
+      setGameStatus("searchDeadEnd", { name: avatarStatusName(robot, false) }, "");
     } else if (nearExit(maze, [step.r, step.c])) {
-      setGameStatus("searchNearExit", { name: withSubject(robot.name) }, "near");
+      setGameStatus("searchNearExit", { name: avatarStatusName(robot, true) }, "near");
     } else {
-      setGameStatus("searching", { name: withSubject(robot.name) }, "");
+      setGameStatus("searching", { name: avatarStatusName(robot, true) }, "");
     }
 
     const to = [step.r, step.c];
@@ -2137,7 +2153,7 @@
     drawSearchTrail();
     setSearchButton("running");
     startPromoRotation(robot);
-    setGameStatus("searching", { name: withSubject(robot.name) }, "");
+    setGameStatus("searching", { name: avatarStatusName(robot, true) }, "");
     const steps = window.MazeEngine.buildSearchSteps(maze);
     beginEnergyRun(steps.length);
     updateSearchStats(1, 1, 0);
