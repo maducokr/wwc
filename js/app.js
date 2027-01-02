@@ -119,6 +119,8 @@
     energyHint: document.getElementById("energyHint"),
     energyTrack: document.getElementById("energyTrack"),
     energyFill: document.getElementById("energyFill"),
+    energyChargeTrack: document.getElementById("energyChargeTrack"),
+    energyChargeFill: document.getElementById("energyChargeFill"),
     startSearchButton: document.getElementById("startSearchButton"),
     gameRobotSelectButton: document.getElementById("gameRobotSelectButton"),
     searchControls: document.getElementById("searchControls"),
@@ -1418,13 +1420,18 @@
   const ENERGY_CHARGE_GAP_MS = 120;
   const ENERGY_AUTO_CHARGE_MS = 250;
   const ENERGY_LOSE_CHARGE = 0.03;
+  const ENERGY_CHARGE_DISPLAY_MAX = 50;
   let energyRun = null;
   let energyAutoTimer = 0;
 
   function renderEnergy() {
     const value = energyRun ? Math.max(0, Math.min(ENERGY_MAX, energyRun.value)) : ENERGY_MAX;
+    const charged = energyRun ? Math.max(0, energyRun.charged || 0) : 0;
+    const chargeWidth = Math.max(0, Math.min(100, (charged / ENERGY_CHARGE_DISPLAY_MAX) * 100));
     if (els.energyFill) els.energyFill.style.width = value + "%";
     if (els.energyTrack) els.energyTrack.setAttribute("aria-valuenow", String(Math.round(value)));
+    if (els.energyChargeFill) els.energyChargeFill.style.width = chargeWidth + "%";
+    if (els.energyChargeTrack) els.energyChargeTrack.setAttribute("aria-valuenow", String(Math.round(charged)));
   }
 
   function stopAutoCharge() {
@@ -1452,6 +1459,7 @@
     els.energyHint.textContent = t("energyChargeHint");
     els.energyHint.classList.toggle("alarm", alarm);
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
+    if (els.energyChargeTrack) els.energyChargeTrack.classList.toggle("alarm", alarm);
   }
 
   function resetEnergy() {
@@ -1523,6 +1531,7 @@
       drainMid: slowDrain,
       drainLate: slowDrain,
       charge: ENERGY_LOSE_CHARGE,
+      charged: 0,
       lastChargeAt: 0,
     };
     if (winRun) run.charge = winChargeForRun(totalSteps, run);
@@ -1538,7 +1547,9 @@
     const now = Date.now();
     if (now - energyRun.lastChargeAt < ENERGY_CHARGE_GAP_MS) return;
     energyRun.lastChargeAt = now;
-    energyRun.value = Math.min(ENERGY_MAX, energyRun.value + energyRun.charge);
+    const next = Math.min(ENERGY_MAX, energyRun.value + energyRun.charge);
+    energyRun.charged = (energyRun.charged || 0) + Math.max(0, next - energyRun.value);
+    energyRun.value = next;
     renderEnergy();
   }
 
