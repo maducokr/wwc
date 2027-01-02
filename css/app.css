@@ -1202,12 +1202,14 @@ html[dir="rtl"] .guide-block h2 {
 }
 
 .game-intro-avatar-label,
-.energy-row-avatar-label {
+.energy-row-avatar-label,
+.energy-row-model-name {
   flex: 0 0 auto;
   white-space: nowrap;
   line-height: 1.15;
 }
 
+.energy-row-model-name,
 .energy-row-avatar-label {
   font-size: 12px;
   color: var(--muted);

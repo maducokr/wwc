@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="css/app.css?v=avatar3" />
+    <link rel="stylesheet" href="css/app.css?v=avatar4" />
     <script src="https://sdk.minepi.com/pi-sdk.js"></script>
   </head>
   <body class="app-booting">
@@ -155,6 +155,7 @@
             <p class="energy-hint" id="energyHint">아바타의 부족에너지는 자동으로 충전 됩니다</p>
             <div class="energy-row">
               <img class="energy-row-avatar" id="energyRowAvatar" alt="" hidden />
+              <span class="energy-row-model-name" id="energyRowModelName" hidden></span>
               <span class="energy-row-avatar-label" id="energyRowAvatarLabel" hidden>아바타</span>
               <div class="energy-track energy-drain" id="energyTrack" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" data-i18n-aria="energyLabel" aria-label="에너지">
                 <div class="energy-fill" id="energyFill"></div>
@@ -337,10 +338,10 @@
     </main>
 
     <script src="js/maze.js?v=energy1"></script>
-    <script src="js/i18n.js?v=avatar4"></script>
+    <script src="js/i18n.js?v=avatar5"></script>
     <script src="js/api.js?v=energy1"></script>
     <script src="js/pi-auth.js?v=energy1"></script>
-    <script src="js/app.js?v=avatar3"></script>
+    <script src="js/app.js?v=avatar4"></script>
     <script>
       window.setTimeout(function () {
         if (!document.body.classList.contains("app-booting")) return;

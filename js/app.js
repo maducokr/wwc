@@ -118,6 +118,7 @@
     searchStats: document.getElementById("searchStats"),
     energyHint: document.getElementById("energyHint"),
     energyRowAvatar: document.getElementById("energyRowAvatar"),
+    energyRowModelName: document.getElementById("energyRowModelName"),
     energyRowAvatarLabel: document.getElementById("energyRowAvatarLabel"),
     energyTrack: document.getElementById("energyTrack"),
     energyFill: document.getElementById("energyFill"),
@@ -740,6 +741,15 @@
   function updateEnergyRowAvatar() {
     const robot = selectedRobot();
     applyRobotAvatar(els.energyRowAvatar, robot);
+    if (els.energyRowModelName) {
+      if (!robot) {
+        els.energyRowModelName.hidden = true;
+        els.energyRowModelName.textContent = "";
+      } else {
+        els.energyRowModelName.hidden = false;
+        els.energyRowModelName.textContent = robot.name;
+      }
+    }
     if (!els.energyRowAvatarLabel) return;
     if (!robot) {
       els.energyRowAvatarLabel.hidden = true;
