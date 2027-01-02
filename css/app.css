@@ -1326,10 +1326,33 @@ html[dir="rtl"] .guide-block h2 {
   color: #e11d48;
 }
 
+.energy-bars {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.energy-bars-tracks {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
 .energy-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 18px;
+}
+
+.energy-row-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  text-align: center;
 }
 
 .energy-track {
