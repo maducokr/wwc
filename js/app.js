@@ -1454,10 +1454,11 @@
   }
 
   function setEnergyHint(alarm) {
-    if (!els.energyHint) return;
-    els.energyHint.setAttribute("data-i18n", "energyChargeHint");
-    els.energyHint.textContent = t("energyChargeHint");
-    els.energyHint.classList.toggle("alarm", alarm);
+    if (els.energyHint) {
+      els.energyHint.hidden = true;
+      els.energyHint.textContent = "";
+      els.energyHint.classList.toggle("alarm", alarm);
+    }
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
     if (els.energyChargeTrack) els.energyChargeTrack.classList.toggle("alarm", alarm);
   }
@@ -1558,7 +1559,6 @@
     if (!energyRun.alarm && index >= energyRun.alarmStep) {
       energyRun.alarm = true;
       setEnergyHint(true);
-      setGameStatus("energyLowAlarm", null, "fail");
       startAutoCharge();
     }
     if (index > 0) {
@@ -1920,9 +1920,7 @@
       finishSearch(maze, step);
       return;
     }
-    if (energyRun && energyRun.alarm) {
-      setGameStatus("energyLowAlarm", null, "fail");
-    } else if (step.kind === "back") {
+    if (step.kind === "back") {
       setGameStatus("searchDeadEnd", { name: robot.name }, "");
     } else if (nearExit(maze, [step.r, step.c])) {
       setGameStatus("searchNearExit", { name: withSubject(robot.name) }, "near");
