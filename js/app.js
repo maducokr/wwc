@@ -117,6 +117,8 @@
     mazeTrail: document.getElementById("mazeTrail"),
     searchStats: document.getElementById("searchStats"),
     energyHint: document.getElementById("energyHint"),
+    energyRowAvatar: document.getElementById("energyRowAvatar"),
+    energyRowAvatarLabel: document.getElementById("energyRowAvatarLabel"),
     energyTrack: document.getElementById("energyTrack"),
     energyFill: document.getElementById("energyFill"),
     energyChargeTrack: document.getElementById("energyChargeTrack"),
@@ -691,6 +693,61 @@
       robotAvatarCache[key] = url;
       return url;
     });
+  }
+
+  function applyRobotAvatar(img, robot) {
+    if (!img) return;
+    if (!robot) {
+      img.hidden = true;
+      img.removeAttribute("src");
+      img.alt = "";
+      return;
+    }
+    img.hidden = false;
+    img.alt = robot.name;
+    img.src = robotImageUrl(robot);
+    robotAvatarUrl(robot)
+      .then((url) => {
+        if (!img.isConnected) return;
+        img.src = url;
+      })
+      .catch(() => {});
+  }
+
+  function renderGameIntro() {
+    if (!els.gameIntro) return;
+    const robot = selectedRobot();
+    if (!robot) {
+      els.gameIntro.hidden = true;
+      els.gameIntro.textContent = "";
+      return;
+    }
+    els.gameIntro.hidden = false;
+    els.gameIntro.textContent = "";
+    const label = document.createElement("span");
+    label.textContent = typeLabel(robot.type) + " " + robot.name;
+    const avatar = document.createElement("img");
+    avatar.className = "game-intro-avatar";
+    const avatarLabel = document.createElement("span");
+    avatarLabel.className = "game-intro-avatar-label";
+    avatarLabel.textContent = t("avatarLabel");
+    els.gameIntro.appendChild(label);
+    els.gameIntro.appendChild(avatar);
+    els.gameIntro.appendChild(avatarLabel);
+    applyRobotAvatar(avatar, robot);
+  }
+
+  function updateEnergyRowAvatar() {
+    const robot = selectedRobot();
+    applyRobotAvatar(els.energyRowAvatar, robot);
+    if (!els.energyRowAvatarLabel) return;
+    if (!robot) {
+      els.energyRowAvatarLabel.hidden = true;
+      els.energyRowAvatarLabel.textContent = "";
+      return;
+    }
+    els.energyRowAvatarLabel.hidden = false;
+    els.energyRowAvatarLabel.textContent = t("avatarLabel");
   }
 
   function promoImagesFor(robot) {
@@ -1521,6 +1578,7 @@
           .catch(() => {});
       }
     }
+    updateEnergyRowAvatar();
     if (els.energyTrack) els.energyTrack.classList.toggle("alarm", alarm);
     if (els.energyChargeTrack) els.energyChargeTrack.classList.toggle("alarm", alarm);
   }
@@ -1682,10 +1740,7 @@
   function refreshGameLanguage() {
     if (!document.getElementById("screen-game").classList.contains("active")) return;
     const robot = selectedRobot();
-    if (robot && els.gameIntro) {
-      els.gameIntro.hidden = false;
-      els.gameIntro.textContent = typeLabel(robot.type) + " " + robot.name;
-    }
+    renderGameIntro();
     if (!state.searching && els.gameAdBanner) renderBanner(els.gameAdBanner, robot);
     if (lastSearchStats) {
       updateSearchStats(lastSearchStats.steps, lastSearchStats.visited, lastSearchStats.dead);
@@ -2098,8 +2153,10 @@
     }
     if (!maze) {
       els.gameMazeImage.removeAttribute("src");
-      els.gameIntro.textContent = "";
-      els.gameIntro.hidden = true;
+      if (els.gameIntro) {
+        els.gameIntro.hidden = true;
+        els.gameIntro.textContent = "";
+      }
       setGameStatus("generatingMazes", null, "");
       els.searchStats.textContent = t("searchIdle");
       els.robotToken.hidden = true;
@@ -2110,13 +2167,7 @@
     }
     if (!maze.imageUrl) maze.imageUrl = window.MazeEngine.mazeToDataUrl(maze);
     els.gameMazeImage.src = maze.imageUrl;
-    if (robot) {
-      els.gameIntro.hidden = false;
-      els.gameIntro.textContent = typeLabel(robot.type) + " " + robot.name;
-    } else {
-      els.gameIntro.hidden = true;
-      els.gameIntro.textContent = "";
-    }
+    renderGameIntro();
     if (!robot) {
       setGameStatus("pickRobotOnSelect", null, "");
       els.searchStats.textContent = t("searchIdle");

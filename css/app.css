@@ -1181,9 +1181,36 @@ html[dir="rtl"] .guide-block h2 {
 }
 
 .game-robot-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   margin: 0;
   text-align: center;
   line-height: 1.15;
+}
+
+.game-intro-avatar,
+.energy-row-avatar {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #f4f4f5;
+  border: 1px solid rgba(15, 23, 42, 0.16);
+  flex: 0 0 auto;
+}
+
+.game-intro-avatar-label,
+.energy-row-avatar-label {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  line-height: 1.15;
+}
+
+.energy-row-avatar-label {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 .game-stage {
